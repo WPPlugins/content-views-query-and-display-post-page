@@ -170,7 +170,7 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 *
 		 * @param string      $field        The full name of setting to get value
 		 * @param array       $array_to_get Array to get values of wanted setting
-		 * @param type | null $assign       The value to assign if setting is not found
+		 * @param mixed|null  $assign       The value to assign if setting is not found
 		 */
 		static function setting_value( $field, $array_to_get, $assign = NULL ) {
 			return isset( $array_to_get[$field] ) ? $array_to_get[$field] : $assign;
@@ -785,6 +785,7 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 			// Get Limit value
 			$limit         = (int) PT_CV_Functions::setting_value( PT_CV_PREFIX . 'limit', $settings_ );
 			$args['limit'] = $args['posts_per_page'] = empty( $limit ) ? - 1 : $limit;
+			$posts_per_page = $limit;
 
 			// Get pagination enable/disable
 			$pagination = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'enable-pagination', $settings_ );
@@ -820,6 +821,9 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 					$args['offset'] = $offset;
 				}
 			}
+
+			$args = apply_filters( PT_CV_PREFIX_ . 'settings_args_offset', $args, $pagination, $pargs, $settings_, $limit );
+
 		}
 
 		/**
