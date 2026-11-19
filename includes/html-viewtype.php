@@ -3,13 +3,16 @@
  * HTML output for specific View types
  *
  * @package   PT_Content_Views
- * @author    PT Guy <palaceofthemes@gmail.com>
+ * @author    PT Guy <http://www.contentviewspro.com/>
  * @license   GPL-2.0+
  * @link      http://www.contentviewspro.com/
  * @copyright 2014 PT Guy
  */
+if ( !defined( 'ABSPATH' ) ) {
+	exit;
+}
 
-if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
+if ( !class_exists( 'PT_CV_Html_ViewType' ) ) {
 
 	/**
 	 * @name PT_CV_Html_ViewType
@@ -20,21 +23,21 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 		/**
 		 * Generate class for columns
 		 *
-		 * @global array $dargs
-		 * @param array $content_items
+		 * @param int  $col
+		 * @param bool $for_grid
+		 *
 		 * @return array
 		 */
-		static function process_column_width( $content_items ) {
-			global $dargs;
+		static function process_column_width( $col = 0, $for_grid = true ) {
+			$dargs = PT_CV_Functions::get_global_variable( 'dargs' );
 
-			// -- Get column span
-			$columns = ( (int) $dargs['number-columns'] < count( $content_items ) ) ? (int) $dargs['number-columns'] : count( $content_items );
-
-			if ( ! $columns ) {
+			// Get column span
+			$columns = $col ? $col : (int) $dargs[ 'number-columns' ];
+			if ( !$columns ) {
 				$columns = 1;
 			}
 
-			$span_width_last = $span_width = (int) ( 12 / $columns );
+			$span_width_last = $span_width		 = (int) ( 12 / $columns );
 
 			// Get span for the last column on row
 			if ( 12 % $columns ) {
@@ -44,13 +47,12 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 			// Get span class
 			$span_class = apply_filters( PT_CV_PREFIX_ . 'span_class', 'col-md-' );
 
-			// -- Row output
+			// Mark as using grid system
+			if ( $for_grid ) {
+				PT_CV_Functions::set_global_variable( 'use_grid', 1 );
+			}
 
-			// Get wrapper class of a row
-			$row_classes = apply_filters( PT_CV_PREFIX_ . 'row_class', array( 'row', PT_CV_PREFIX . 'row' ) );
-			$row_class   = implode( ' ', array_filter( $row_classes ) );
-
-			return array( $columns, $span_width_last, $span_width, $span_class, $row_class );
+			return array( $columns, $span_width_last, $span_width, $span_class, '' );
 		}
 
 		/**
@@ -58,16 +60,19 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 		 *
 		 * @param array $content_items The array of Raw HTML output (is not wrapped) of each item
 		 * @param array $content       The output array
+		 * @param int $column          The expected column
+		 * @param int $class           Predefined class name
 		 *
 		 * @return array Array of rows, each row contains columns
 		 */
-		static function grid_wrapper( $content_items, &$content ) {
-			global $pt_cv_enable_filter;
-
-			list( $columns, $span_width_last, $span_width, $span_class, $row_class ) = self::process_column_width( $content_items );
+		static function grid_wrapper( $content_items, &$content, $column = 0, $class = '' ) {
+			list( $columns, $span_width_last, $span_width, $span_class ) = self::process_column_width( $column );
 
 			// Split items to rows
 			$columns_item = array_chunk( $content_items, $columns, true );
+
+			// Get responsive class
+			$res_class = apply_filters( PT_CV_PREFIX_ . 'item_col_class', array( $class ), 6 );
 
 			// Get HTML of each row
 			foreach ( $columns_item as $items_per_row ) {
@@ -75,26 +80,49 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 
 				$idx = 0;
 				foreach ( $items_per_row as $post_id => $content_item ) {
-					$_span_width = ( $idx == count( $items_per_row ) - 1 ) ? $span_width_last : $span_width;
+					$count		 = count( $items_per_row );
+					$_span_width = ( $count == $columns && $idx + 1 == $count ) ? $span_width_last : $span_width;
 
 					// Wrap content of item
-					$item_classes = apply_filters( PT_CV_PREFIX_ . 'item_col_class', array( $span_class . $_span_width ), $_span_width );
-					$item_class   = implode( ' ', array_filter( $item_classes ) );
-					$row_html[]   = PT_CV_Html::content_item_wrap( $content_item, $item_class, $post_id );
+					$item_classes	 = array_merge( array( $span_class . $_span_width ), $res_class );
+					$item_class		 = implode( ' ', array_filter( $item_classes ) );
+					$row_html[]		 = PT_CV_Html::content_item_wrap( $content_item, $item_class, $post_id );
 
 					$idx ++;
 				}
 
-				$list_item = implode( "\n", $row_html );
+				$list_item	 = implode( "\n", $row_html );
+				$content[]	 = apply_filters( PT_CV_PREFIX_ . 'row_wrap', $list_item );
+			}
+		}
 
-				if ( $pt_cv_enable_filter != 'yes' ) {
-					$list_item = sprintf( '<div class="%s">%s</div>', esc_attr( $row_class ), $list_item );
+		static function onebig_wrapper( $content_items, &$content ) {
+			$list		 = $list1		 = $list2		 = array();
+			$idx		 = 0;
+			$position	 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'onePosition' );
+			foreach ( $content_items as $post_id => $content_item ) {
+				$content_item = PT_CV_Html::content_item_wrap( $content_item, '', $post_id );
+
+				if ( $position === 'beside-others' ) {
+					if ( $idx === 0 ) {
+						$list1[] = $content_item;
+					} else {
+						$list2[] = $content_item;
+					}
 				} else {
-					// Add the extra clearfix
-					$list_item .= '<div class="clearfix visible-xs-block"></div>';
+					$list[] = $content_item;
 				}
 
-				$content[] = balanceTags( $list_item );
+				$idx++;
+			}
+
+			if ( $list ) {
+				$content[] = implode( "\n", $list );
+			} else {
+				$class		 = PT_CV_PREFIX . 'onebig-block';
+				$list1		 = "<div class='$class'>" . implode( "\n", $list1 ) . "</div>";
+				$list2		 = "<div class='$class small-items'>" . implode( "\n", $list2 ) . "</div>";
+				$content[]	 = $list1 . $list2;
 			}
 		}
 
@@ -104,31 +132,28 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 		 * @param array $content_items The array of Raw HTML output (is not wrapped) of each item
 		 * @param array $content       The output array
 		 *
-		 * @return string Collapsible list, wrapped in a "panel-group" div
+		 * @return string Collapsible list
 		 */
 		static function collapsible_wrapper( $content_items, &$content ) {
-			// Generate random id for the wrapper of Collapsible list
-			$random_id = PT_CV_Functions::string_random();
+			$random_id			 = apply_filters( PT_CV_PREFIX_ . 'collapsible_filters', PT_CV_Functions::string_random(), array( 'random_id' ) );
+			$idx				 = 0;
+			$collapsible_list	 = array();
+			$open_first			 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'collapsible-open-first-item' );
+			$open_all			 = apply_filters( PT_CV_PREFIX_ . 'collapsible_open_all', false );
 
-			$collapsible_list = array();
-			foreach ( $content_items as $idx => $content_item ) {
+			foreach ( $content_items as $post_id => $content_item ) {
 				// Replace class in body of collapsible item, to show one (now is the first item)
-				$class        = ( $idx == 0 ) ? 'in' : '';
-				$content_item = str_replace( PT_CV_PREFIX_UPPER . 'CLASS', $class, $content_item );
+				$class			 = ( $open_all || ($idx++ == 0 && $open_first) ) ? 'in' : '';
+				$content_item	 = str_replace( PT_CV_PREFIX_UPPER . 'CLASS', $class, $content_item );
+				$content_item	 = PT_CV_Html::content_item_wrap( $content_item, 'panel panel-default', $post_id );
 
 				// Replace id in {data-parent="#ID"} of each item by generated id
 				$collapsible_list[] = str_replace( PT_CV_PREFIX_UPPER . 'ID', $random_id, $content_item );
 			}
 
-			// Data attribute
-			$data_attr = apply_filters( PT_CV_PREFIX_ . 'collapsible_data_attr', '' );
-
-			// Collapsible wrapper class
-			$wrapper_class = apply_filters( PT_CV_PREFIX_ . 'wrapper_collapsible_class', 'panel-group' );
-
-			$output = sprintf( '<div class="%s" id="%s" %s>%s</div>', esc_attr( $wrapper_class ), esc_attr( $random_id ), $data_attr, balanceTags( implode( "\n", $collapsible_list ) ) );
-
-			$content[] = $output;
+			$wrapper_class	 = apply_filters( PT_CV_PREFIX_ . 'wrapper_collapsible_class', 'panel-group' );
+			$output			 = sprintf( '<div class="%s" id="%s">%s</div>', esc_attr( $wrapper_class ), esc_attr( $random_id ), implode( "\n", $collapsible_list ) );
+			$content[]		 = apply_filters( PT_CV_PREFIX_ . 'collapsible_filters', $output, array( 'output', $collapsible_list, $content_items ) );
 		}
 
 		/**
@@ -140,7 +165,7 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 		 * @return array Array of rows, each row contains columns
 		 */
 		static function scrollable_wrapper( $content_items, &$content ) {
-			global $dargs;
+			$dargs = PT_CV_Functions::get_global_variable( 'dargs' );
 
 			// ID for the wrapper of scrollable list
 			$wrapper_id = PT_CV_Functions::string_random();
@@ -149,29 +174,29 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 			$scrollable_html = array();
 
 			$scrollable_content_data = self::scrollable_content( $content_items );
-			$count_slides            = $scrollable_content_data['count_slides'];
-			$scrollable_content      = $scrollable_content_data['scrollable_content'];
+			$count_slides			 = $scrollable_content_data[ 'count_slides' ];
+			$scrollable_content		 = $scrollable_content_data[ 'scrollable_content' ];
 
-			// Js code
+			// Interval time
 			$interval = apply_filters( PT_CV_PREFIX_ . 'scrollable_interval', 'false' );
-			$js       = "$('#$wrapper_id').carousel({ interval : $interval })";
 
-			$scrollable_html[] = PT_CV_Html::inline_script( $js );
+			// Default value off setting options
+			$enable = apply_filters( PT_CV_PREFIX_ . 'scrollable_fields_enable', 1 );
 
 			// Indicator html
-			$show_indicator    = isset( $dargs['view-type-settings']['indicator'] ) ? $dargs['view-type-settings']['indicator'] : 'yes';
-			$scrollable_html[] = self::scrollable_indicator( ( $show_indicator == 'yes' ) ? 1 : 0, $wrapper_id, $count_slides );
+			$show_indicator		 = isset( $dargs[ 'view-type-settings' ][ 'indicator' ] ) ? $dargs[ 'view-type-settings' ][ 'indicator' ] : $enable;
+			$scrollable_html[]	 = self::scrollable_indicator( $show_indicator, $wrapper_id, $count_slides );
 
 			// Content html
 			$scrollable_html[] = $scrollable_content;
 
 			// Control html
-			$show_navigation   = isset( $dargs['view-type-settings']['navigation'] ) ? $dargs['view-type-settings']['navigation'] : 'yes';
-			$scrollable_html[] = self::scrollable_control( ( $show_navigation == 'yes' ) ? 1 : 0, $wrapper_id, $count_slides );
+			$show_navigation	 = isset( $dargs[ 'view-type-settings' ][ 'navigation' ] ) ? $dargs[ 'view-type-settings' ][ 'navigation' ] : $enable;
+			$scrollable_html[]	 = self::scrollable_control( $show_navigation, $wrapper_id, $count_slides );
 
 			// Get wrapper class scrollable
-			$scrollable_class = apply_filters( PT_CV_PREFIX_ . 'scrollable_class', 'carousel slide' );
-			$content[]        = sprintf( '<div id="%s" class="%s" data-ride="carousel">%s</div>', esc_attr( $wrapper_id ), esc_attr( $scrollable_class ), implode( "\n", $scrollable_html ) );
+			$scrollable_class	 = apply_filters( PT_CV_PREFIX_ . 'scrollable_class', PT_CV_PREFIX . 'carousel ' . PT_CV_PREFIX . 'slide' );
+			$content[]			 = sprintf( '<div id="%s" class="%s" data-ride="cvcarousel" data-interval=%s>%s</div>', esc_attr( $wrapper_id ), esc_attr( $scrollable_class ), esc_attr( $interval ), implode( "\n", $scrollable_html ) );
 		}
 
 		/**
@@ -182,20 +207,26 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 		 * @return array
 		 */
 		static function scrollable_content( $content_items ) {
-			global $dargs;
+
+			$dargs = PT_CV_Functions::get_global_variable( 'dargs' );
 
 			// Store content of a Scrollable list
 			$scrollable_content = array();
 
-			$rows = ( $dargs['number-rows'] ) ? (int) $dargs['number-rows'] : 1;
+			$rows = ( $dargs[ 'number-rows' ] ) ? (int) $dargs[ 'number-rows' ] : 1;
 
-			list( $columns, $span_width_last, $span_width, $span_class, $row_class ) = self::process_column_width( $content_items );
+			list( $columns, $span_width_last, $span_width, $span_class ) = self::process_column_width();
 
 			// Get wrapper class of a scrollable slide
 			$slide_class = apply_filters( PT_CV_PREFIX_ . 'scrollable_slide_class', 'item' );
 
+			// Get responsive class
+			$res_class = apply_filters( PT_CV_PREFIX_ . 'item_col_class', array(), 6 );
+
 			// Split items to slide
 			$slides_item = array_chunk( $content_items, $columns * $rows );
+			$pids		 = array_keys( $content_items );
+			$pidx		 = 0;
 
 			foreach ( $slides_item as $s_idx => $slide ) {
 				// Store content of a slide
@@ -209,27 +240,31 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 					$row_html = array();
 
 					foreach ( $items_per_row as $idx => $content_item ) {
-						$_span_width = ( $idx == count( $items_per_row ) - 1 ) ? $span_width_last : $span_width;
+						$count		 = count( $items_per_row );
+						$_span_width = ( $count == $columns && $idx + 1 == $count ) ? $span_width_last : $span_width;
 
 						// Wrap content of item
-						$row_html[] = PT_CV_Html::content_item_wrap( $content_item, $span_class . $_span_width );
+						$item_classes = array_merge( array( $span_class . $_span_width ), $res_class );
+
+						$item_class	 = implode( ' ', array_filter( $item_classes ) );
+						$row_html[]	 = PT_CV_Html::content_item_wrap( $content_item, $item_class, $pids[ $pidx++ ] );
 					}
 
-					$slide_html[] = sprintf( '<div class="%1$s">%2$s</div>', esc_attr( $row_class ), implode( "\n", $row_html ) );
+					$slide_html[] = implode( "\n", $row_html );
 				}
 
 				// Show first slide
-				$this_class           = $slide_class . ( ( $s_idx == 0 ) ? ' active' : '' );
-				$scrollable_content[] = sprintf( '<div class="%s">%s</div>', esc_attr( $this_class ), implode( "\n", $slide_html ) );
+				$this_class				 = $slide_class . ( ( $s_idx == 0 ) ? ' active' : '' );
+				$scrollable_content[]	 = sprintf( '<div class="%s"><div class="%s">%s</div></div>', esc_attr( $this_class ), 'row', implode( "\n", $slide_html ) );
 			}
 
 			// Get class of wrapper of content of scrollable list
-			$content_class = apply_filters( PT_CV_PREFIX_ . 'scrollable_content_class', 'carousel-inner' );
-			$content       = sprintf( '<div class="%s">%s</div>', esc_attr( $content_class ), implode( "\n", $scrollable_content ) );
+			$content_class	 = apply_filters( PT_CV_PREFIX_ . 'scrollable_content_class', 'carousel-inner' );
+			$content		 = sprintf( '<div class="%s">%s</div>', esc_attr( $content_class ), implode( "\n", $scrollable_content ) );
 
 			return array(
 				'scrollable_content' => $content,
-				'count_slides'       => count( $slides_item ),
+				'count_slides'		 => count( $slides_item ),
 			);
 		}
 
@@ -241,7 +276,7 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 		 * @param int    $count_slides The amount of items
 		 */
 		static function scrollable_indicator( $show, $wrapper_id, $count_slides ) {
-			if ( ! $show ) {
+			if ( !$show ) {
 				return '';
 			}
 
@@ -249,11 +284,11 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 			if ( $count_slides > 1 ) {
 				$li = array();
 				for ( $index = 0; $index < $count_slides; $index ++ ) {
-					$class = ( $index == 0 ) ? 'active' : '';
-					$li[]  = sprintf( '<li data-target="#%s" data-slide-to="%s" class="%s"></li>', esc_attr( $wrapper_id ), esc_attr( $index ), $class );
+					$class	 = ( $index == 0 ) ? 'active' : '';
+					$li[]	 = sprintf( '<li data-target="#%s" data-cvslide-to="%s" class="%s"></li>', esc_attr( $wrapper_id ), esc_attr( $index ), $class );
 				}
 
-				$output = '<ol class="carousel-indicators">' . implode( "\n", $li ) . '</ol>';
+				$output = '<ol class="' . PT_CV_PREFIX . 'carousel-indicators">' . implode( "\n", $li ) . '</ol>';
 			}
 
 			return $output;
@@ -267,24 +302,36 @@ if ( ! class_exists( 'PT_CV_Html_ViewType' ) ) {
 		 * @param int    $count_slides The amount of items
 		 */
 		static function scrollable_control( $show, $wrapper_id, $count_slides ) {
-			if ( ! $show ) {
+			if ( !$show ) {
 				return '';
 			}
 			$output = '';
 			if ( $count_slides > 1 ) {
 				$output = sprintf(
-					'<a class="left carousel-control" href="#%1$s" data-slide="prev">
+					'<a class="left carousel-control" data-target="#%1$s" data-cvslide="prev">
 						<span class="glyphicon glyphicon-chevron-left"></span>
 					</a>
-					<a class="right carousel-control" href="#%1$s" data-slide="next">
+					<a class="right carousel-control" data-target="#%1$s" data-cvslide="next">
 						<span class="glyphicon glyphicon-chevron-right"></span>
-					</a>',
-					esc_attr( $wrapper_id )
+					</a>', esc_attr( $wrapper_id )
 				);
 			}
 
 			return $output;
 		}
+
+
+		// for Block
+		static function overlaygrid_wrapper( $content_items, &$content ) {
+			$list = array();
+			foreach ( $content_items as $post_id => $content_item ) {
+				$content_item	 = PT_CV_Html::content_item_wrap( $content_item, '', $post_id );
+				$list[]			 = $content_item;
+			}
+
+			$content[] = implode( "\n", $list );
+		}
+
 	}
 
 }

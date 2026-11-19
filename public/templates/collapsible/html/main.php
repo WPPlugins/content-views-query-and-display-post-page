@@ -3,64 +3,44 @@
  * Layout Name: Collapsible List
  *
  * @package   PT_Content_Views
- * @author    PT Guy <palaceofthemes@gmail.com>
+ * @author    PT Guy <http://www.contentviewspro.com/>
  * @license   GPL-2.0+
  * @link      http://www.contentviewspro.com/
  * @copyright 2014 PT Guy
  */
-
-$html = array();
-
-$layout = $dargs['layout-format'];
-
-// Prevent the case: there are 2 columns but have not setting for thumbnail position
-if ( $layout == '2-col' && ! isset( $dargs['field-settings']['thumbnail'] ) ) {
-	$layout = '1-col';
+if ( !defined( 'ABSPATH' ) ) {
+	exit;
 }
 
-// Get title
-$heading = isset( $fields_html['title'] ) ? $fields_html['title'] : '';
-unset( $fields_html['title'] );
+$random_id		 = PT_CV_Functions::string_random();
+$heading		 = isset( $fields_html[ 'title' ] ) ? $fields_html[ 'title' ] : '';
+unset( $fields_html[ 'title' ] );
 
-switch ( $layout ) {
-	case '1-col':
-		foreach ( $fields_html as $field_html ) {
-			$html[] = $field_html;
-		}
-		break;
-	case '2-col':
-
-		// Thumbnail html
-		$thumbnail_html = $fields_html['thumbnail'];
-
-		// Other fields html
-		unset( $fields_html['thumbnail'] );
-		$others_html = implode( "\n", $fields_html );
-
-		$html[] = $thumbnail_html;
-		$html[] = $others_html;
-
-		break;
-}
-
-$random_id = PT_CV_Functions::string_random();
+// Get link
+$matches = array();
+preg_match( '/href="([^"]+)"/', $heading, $matches );
+$href	 = !empty( $matches[ 1 ] ) ? "href='" . esc_url( $matches[ 1 ] ) . "' onclick='event.preventDefault()'" : '';
 ?>
-<div class="panel panel-default">
-	<div class="panel-heading">
-		<a class="panel-title" data-toggle="collapse" data-parent="#<?php echo esc_attr( PT_CV_PREFIX_UPPER . 'ID' ); ?>" href="#<?php echo esc_attr( $random_id ); ?>">
-			<?php echo balanceTags( strip_tags( $heading ) ); ?>
-		</a>
+
+<div class="panel-heading <?php echo esc_attr( PT_CV_PREFIX . 'title' ); ?>">
+    <a class="panel-title" data-toggle="cvcollapse" data-parent="#<?php echo esc_attr( PT_CV_PREFIX_UPPER . 'ID' ); ?>" data-target="#<?php echo esc_attr( $random_id ); ?>" <?php /* phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above */ echo $href; ?>>
 		<?php
-		// Custom toggle icon
-		$toggle_icon = apply_filters( PT_CV_PREFIX_ . 'scrollable_toggle_icon', '' );
-		echo balanceTags( $toggle_icon );
+		// Remove title wrapper and anchor tags, remain original post's title
+		$tt = tag_escape( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'field-title-tag' ) );
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in preg_replace
+		echo preg_replace( array( '/<(' . $tt . '|a)[^>]*>/i', '/<\/(' . $tt . '|a)>/i' ), '', $heading );
 		?>
-	</div>
-	<div id="<?php echo esc_attr( $random_id ); ?>" class="panel-collapse collapse <?php echo esc_attr( PT_CV_PREFIX_UPPER . 'CLASS' ); ?>">
-		<div class="panel-body">
-			<?php
-			echo balanceTags( implode( "\n", $html ) );
-			?>
-		</div>
+	</a>
+	<?php
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaped in the filter
+	echo apply_filters( PT_CV_PREFIX_ . 'scrollable_toggle_icon', '' );
+	?>
+</div>
+<div id="<?php echo esc_attr( $random_id ); ?>" class="panel-collapse collapse <?php echo esc_attr( PT_CV_PREFIX_UPPER . 'CLASS' ); ?>">
+	<div class="panel-body">
+		<?php
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- output escaped before.
+		echo implode( "\n", $fields_html );
+		?>
 	</div>
 </div>

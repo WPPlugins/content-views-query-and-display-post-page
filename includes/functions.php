@@ -3,16 +3,19 @@
  * Contain main functions to work with plugin, post, custom fields...
  *
  * @package   PT_Content_Views
- * @author    PT Guy <palaceofthemes@gmail.com>
+ * @author    PT Guy <http://www.contentviewspro.com/>
  * @license   GPL-2.0+
  * @link      http://www.contentviewspro.com/
  * @copyright 2014 PT Guy
  */
+if ( !defined( 'ABSPATH' ) ) {
+	exit;
+}
 
-if ( ! function_exists( 'get_plugin_data' ) ) {
+if ( !function_exists( 'get_plugin_data' ) ) {
 	require_once( ABSPATH . 'wp-admin/includes/plugin.php' );
 }
-if ( ! class_exists( 'PT_CV_Functions' ) ) {
+if ( !class_exists( 'PT_CV_Functions' ) ) {
 
 	/**
 	 * @name PT_CV_Functions
@@ -55,7 +58,49 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 				$language = $sitepress->get_current_language();
 			}
 
+			/**
+			 * qTranslate-X (and qTranslate, mqTranslate)
+			 * @since 1.5.3
+			 */
+			global $q_config;
+			if ( $q_config && !empty( $q_config[ 'language' ] ) ) {
+				$language = $q_config[ 'language' ];
+			}
+
+			// Polylang
+			if ( empty( $language ) && function_exists( 'pll_current_language' ) ) {
+				$language = pll_current_language();
+			}
+
 			return $language;
+		}
+
+		/**
+		 * Switch language
+		 *
+		 * @global type $sitepress
+		 * @param string $language Current language
+		 */
+		static function switch_language( $language ) {
+			if ( !$language )
+				return;
+
+			// WPML
+			global $sitepress;
+			if ( $sitepress && $language ) {
+				$sitepress->switch_lang( $language, true );
+			}
+
+			/**
+			 * qTranslate-X (and qTranslate, mqTranslate)
+			 * @since 1.5.3
+			 */
+			global $q_config;
+			if ( $q_config ) {
+				$q_config[ 'language' ] = $language;
+			}
+
+			// If 'lang' variable in POST/GET is set, Polylang automatically load it
 		}
 
 		/**
@@ -69,7 +114,7 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		static function plugin_info( $file, $data = '' ) {
 			$plugin_data = get_plugin_data( $file );
 
-			return isset( $plugin_data[$data] ) ? $plugin_data[$data] : NULL;
+			return isset( $plugin_data[ $data ] ) ? $plugin_data[ $data ] : NULL;
 		}
 
 		/**
@@ -78,14 +123,11 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @param string $parent_slug Slug of parent menu
 		 * @param string $page_title  Title of page
 		 * @param string $menu_title  Title of menu
+		 * @param string $user_role   Required role to see this menu
 		 * @param string $sub_page    Slug of sub menu
 		 * @param string $class       Class name which contains function to output content of page created by this menu
 		 */
-		static function menu_add_sub( $parent_slug, $page_title, $menu_title, $sub_page, $class ) {
-			// Get user role settings option
-			$options   = get_option( PT_CV_OPTION_NAME );
-			$user_role = current_user_can( 'administrator' ) ? 'administrator' : ( isset( $options['access_role'] ) ? $options['access_role'] : 'edit_posts' );
-
+		static function menu_add_sub( $parent_slug, $page_title, $menu_title, $user_role, $sub_page, $class ) {
 			return add_submenu_page(
 				$parent_slug, $page_title, $menu_title, $user_role, $parent_slug . '-' . $sub_page, array( $class, 'display_sub_page_' . $sub_page )
 			);
@@ -134,6 +176,17 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		}
 
 		/**
+		 * Get value of option Content Views Settings page
+		 * @param string $option_name
+		 * @param mixed $default
+		 * @return mixed
+		 */
+		static function get_option_value( $option_name, $default = '' ) {
+			$options = get_option( PT_CV_OPTION_NAME );
+			return isset( $options[ $option_name ] ) ? $options[ $option_name ] : $default;
+		}
+
+		/**
 		 * Generate random string
 		 *
 		 * @param bool $prev_return Return previous generated string
@@ -144,7 +197,12 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 			if ( $prev_return ) {
 				return PT_CV_Functions::$prev_random_string;
 			}
-			PT_CV_Functions::$prev_random_string = substr( md5( rand() ), 0, 10 );
+			// Don't use uniqid(), it will cause bug when multiple elements have same ID
+			$str	 = '0123456789abcdefghijklmnopqrstuvwxyz';
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.rand_mt_rand -- We just generate ID for HTML element
+			$rand	 = substr( md5( mt_rand() ), 0, 7 ) . substr( str_shuffle( $str ), 0, 3 );
+
+			PT_CV_Functions::$prev_random_string = $rand;
 
 			return PT_CV_Functions::$prev_random_string;
 		}
@@ -158,7 +216,7 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @return array
 		 */
 		static function string_to_array( $string, $delimiter = ',' ) {
-			return is_array( $string ) ? $string : (array) explode( $delimiter, (string) str_replace( ' ', '', $string ) );
+			return is_array( $string ) ? $string : (array) explode( $delimiter, (string) str_replace( ' ', '', (string) $string ) );
 		}
 
 		/**
@@ -169,9 +227,159 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @return string
 		 */
 		static function string_slug_to_text( $slug ) {
-			$slug = preg_replace( '/[^a-z]+/', ' ', $slug );
+			$slug = preg_replace( '/[_\-]+/', ' ', $slug );
 
 			return ucwords( $slug );
+		}
+
+		/**
+		 * Trims text to a certain number of words.
+		 * @since 1.4.3
+		 * @param string $text
+		 * @param int $num_words
+		 * @return string
+		 */
+		static function cv_trim_words( $text, $num_words = 500 ) {
+			$text = apply_filters( PT_CV_PREFIX_ . 'before_generate_excerpt', $text );
+
+			if ( apply_filters( PT_CV_PREFIX_ . 'excerpt_strip_shortcode', true ) ) {
+				$text = self::cv_strip_shortcodes( $text );
+			} else {
+				$text = do_shortcode( $text );
+			}
+
+			// Prevent embedded URLs from showing
+			global $wp_embed;
+			if ( method_exists( $wp_embed, 'autoembed' ) ) {
+				$text = $wp_embed->autoembed( $text );
+			}
+
+			$result = self::cv_strip_tags( $text );
+			return self::trim_words( $result, $num_words );
+		}
+
+		/**
+		 * Strip shortcodes in CV way, to replace WP strip_shortcodes()
+		 * @after 1.8.3
+		 * @param string $text
+		 */
+		static function cv_strip_shortcodes( $text, $strip_all = true ) {
+			if ( apply_filters( PT_CV_PREFIX_ . 'excerpt_strip_all_shortcodes', false ) ) {
+				return strip_shortcodes( $text );
+			}
+
+			global $shortcode_tags, $cv_shortcode_tags_backup;
+			if ( !isset( $cv_shortcode_tags_backup ) ) {
+				$tagnames	 = array_keys( $shortcode_tags );
+				$tagregexp	 = join( '|', array_map( 'preg_quote', $tagnames ) );
+			} else {
+				$tagregexp = $cv_shortcode_tags_backup;
+			}
+
+			if ( $strip_all ) {
+				// Strip some shortcodes
+				$temp_shortcode_tags = $shortcode_tags;
+				$shortcode_tags		 = apply_filters( PT_CV_PREFIX_ . 'shortcode_to_strip', array( 'caption' => '', 'embed' => '' ) );
+				$text				 = strip_shortcodes( $text );
+				$shortcode_tags		 = $temp_shortcode_tags;
+			}
+
+			// Keep other shortcodes' content
+			return preg_replace( '/'
+				. '\[' // Opening bracket
+				. '(\/?)'
+				. "($tagregexp)" // All shortcode tags
+				. '[^\]]*' // Shortcode parameters
+				. '\]' // Closing bracket
+				. '/', '', $text );
+		}
+
+		/**
+		 * Trim words in CV way
+		 * @return string
+		 */
+		static function trim_words( $text, $num_words ) {
+			$more	 = '';
+			$text	 = apply_filters( PT_CV_PREFIX_ . 'before_trim_words', $text );
+			$num_words	 = apply_filters( PT_CV_PREFIX_ . 'trim_words_number', $num_words );
+
+			/*
+			 * translators: If your word count is based on single characters (e.g. East Asian characters),
+			 * enter 'characters_excluding_spaces' or 'characters_including_spaces'. Otherwise, enter 'words'.
+			 * Do not translate into your own language.
+			 */
+			/**
+			 * Do not use "[\r\n\t ]|\xC2\xA0|&nbsp;" as regex pattern, it can stop PHP process
+			 * @since 1.9.5
+			 */
+			$text = str_replace( array( '\xC2\xA0', '&nbsp;' ), ' ', $text );
+			// phpcs:ignore WordPress.WP.I18n.MissingArgDomain
+			if ( strpos( _x( 'words', 'Word count type. Do not translate!' ), 'characters' ) === 0 && preg_match( '/^utf\-?8$/i', get_option( 'blog_charset' ) ) ) {
+				$text		 = trim( preg_replace( "/[\n\r\t ]+/", ' ', $text ), ' ' );
+				preg_match_all( '/./u', $text, $words_array );
+				$words_array = array_slice( $words_array[ 0 ], 0, $num_words + 1 );
+				$sep		 = '';
+			} else {
+				$words_array = preg_split( "/[\n\r\t ]+/", $text, $num_words + 1, PREG_SPLIT_NO_EMPTY );
+				$sep		 = ' ';
+			}
+
+			if ( count( $words_array ) > $num_words ) {
+				array_pop( $words_array );
+				$text	 = implode( $sep, $words_array );
+				$text	 = $text . $more;
+			} else {
+				$text = implode( $sep, $words_array );
+			}
+
+			return apply_filters( PT_CV_PREFIX_ . 'after_trim_words', $text );
+		}
+
+		/**
+		 * Custom strip tags, allow some tags
+		 *
+		 * @since 1.4.6
+		 * @param string $string
+		 * @return string
+		 */
+		static function cv_strip_tags( $string ) {
+			// Changes double line-breaks in the text into HTML paragraphs (<p>, <br>)
+			if ( apply_filters( PT_CV_PREFIX_ . 'wpautop', 0 ) ) {
+				$string = wpautop( $string );
+			}
+
+			// Remove entire tag content
+			$tags_to_rm	 = apply_filters( PT_CV_PREFIX_ . 'tag_to_remove', array( 'script', 'style' ) );
+			$string		 = preg_replace( array( '@<(' . implode( '|', $tags_to_rm ) . ')[^>]*(?>.*?</\\1>|/?>)@si' ), '', $string );
+
+			// Strip HTML tags
+			if ( apply_filters( PT_CV_PREFIX_ . 'strip_tags', 1 ) ) {
+				$allowed_tags = '';
+				if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'field-excerpt-allow_html' ) ) {
+					$allowable_tags	 = (array) apply_filters( PT_CV_PREFIX_ . 'allowable_tags', array( '<a>', '<br>', '<strong>', '<em>', '<strike>', '<i>', '<ul>', '<ol>', '<li>' ) );
+					$allowed_tags	 = implode( '', $allowable_tags );
+				}
+
+				$string = strip_tags( $string, $allowed_tags );
+			}
+
+			return trim( $string );
+		}
+
+		/**
+		 * Handle slug of non-latin languages
+		 * used in CVP < 4.1
+		 *
+		 * @param string $slug
+		 * @param boolean $sanitize
+		 * @return string
+		 */
+		static function term_slug_sanitize( $slug, $sanitize = false ) {
+			if ( $sanitize && preg_match( '/%[0-9a-f][0-9a-f]/', $slug ) ) {
+				$slug = str_replace( '%', '@', $slug );
+			}
+
+			return $slug;
 		}
 
 		/**
@@ -182,7 +390,7 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @return array
 		 */
 		static function field_thumbnail_dimensions( $fargs ) {
-			$size = $fargs['size'];
+			$size = $fargs[ 'size' ];
 
 			return (array) explode( '&times;', str_replace( ' ', '', $size ) );
 		}
@@ -194,8 +402,12 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @param array      $array_to_get Array to get values of wanted setting
 		 * @param mixed|null $assign       The value to assign if setting is not found
 		 */
-		static function setting_value( $field, $array_to_get, $assign = NULL ) {
-			return isset( $array_to_get[$field] ) ? $array_to_get[$field] : $assign;
+		static function setting_value( $field, $array_to_get = NULL, $assign = NULL ) {
+			if ( empty( $array_to_get ) ) {
+				$array_to_get = PT_CV_Functions::get_global_variable( 'view_settings' );
+			}
+
+			return isset( $array_to_get[ $field ] ) ? $array_to_get[ $field ] : $assign;
 		}
 
 		/**
@@ -208,7 +420,7 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 */
 		static function settings_values( $fields, &$array_to_save, $array_to_get, $prefix ) {
 			foreach ( $fields as $tsetting ) {
-				$array_to_save[$tsetting] = PT_CV_Functions::setting_value( $prefix . $tsetting, $array_to_get );
+				$array_to_save[ $tsetting ] = PT_CV_Functions::setting_value( $prefix . $tsetting, $array_to_get );
 			}
 		}
 
@@ -221,11 +433,11 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		static function settings_keys( $prefix, $options ) {
 			$result = array();
 			foreach ( $options as $option ) {
-				if ( isset( $option['params'] ) ) {
-					foreach ( $option['params'] as $params ) {
+				if ( isset( $option[ 'params' ] ) ) {
+					foreach ( $option[ 'params' ] as $params ) {
 						// If name of setting match with prefix string, got it name
-						if ( isset( $params['name'] ) && substr( $params['name'], 0, strlen( $prefix ) ) === $prefix ) {
-							$result[] = substr( $params['name'], strlen( $prefix ) );
+						if ( isset( $params[ 'name' ] ) && substr( $params[ 'name' ], 0, strlen( $prefix ) ) === $prefix ) {
+							$result[] = substr( $params[ 'name' ], strlen( $prefix ) );
 						}
 					}
 				}
@@ -237,17 +449,23 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		/**
 		 * Get value of some setting options by prefix
 		 *
-		 * @param string $prefix The prefix in name of setting options
+		 * @param string $prefix  The prefix in name of setting options
+		 * @param bool   $backend Get settings from Backend form
 		 */
-		static function settings_values_by_prefix( $prefix ) {
-			global $pt_view_settings;
+		static function settings_values_by_prefix( $prefix, $backend = FALSE ) {
+			$view_settings = PT_CV_Functions::get_global_variable( 'view_settings' );
 
-			$result = array();
+			if ( !$view_settings && $backend ) {
+				global $pt_cv_admin_settings;
+				$view_settings = $pt_cv_admin_settings;
+			}
 
-			foreach ( $pt_view_settings as $name => $value ) {
-				// If name of setting match with prefix string, got it name
-				if ( substr( $name, 0, strlen( $prefix ) ) === $prefix ) {
-					$result[substr( $name, strlen( $prefix ) )] = $value;
+			$result	 = array();
+			$strlen	 = strlen( $prefix );
+			foreach ( (array) $view_settings as $name => $value ) {
+				// If name of setting match with prefix string, got it
+				if ( strpos( $name, $prefix ) === 0 ) {
+					$result[ substr( $name, $strlen ) ] = $value;
 				}
 			}
 
@@ -261,69 +479,48 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 *
 		 * @return string
 		 */
-		static function post_terms( $post ) {
-			global $pt_post_terms;
+		static function post_terms( $post, $taxo = null, $sepechar = ', ' ) {
+			global $pt_cv_glb;
 
-
-			// List of HTML link to terms
-			$links = array();
-
-			// Get list of taxonomies
-			$taxonomies = get_taxonomies( '', 'names' );
-
-			$taxonomies = apply_filters( PT_CV_PREFIX_ . 'taxonomies_list', $taxonomies );
-
-			// Get post ID
-			$post_id = is_object( $post ) ? $post->ID : $post;
-
-			// Get lists of terms of this post
-			$terms = wp_get_object_terms( $post_id, $taxonomies );
+			$links				 = array();
+			$taxonomy_terms		 = array();
+			$post_terms			 = array();
+			$taxonomies			 = $taxo ? (array) $taxo : get_taxonomies( array( 'public' => true ), 'names' );
+			$taxonomies_to_show	 = $taxo ? $taxonomies : apply_filters( PT_CV_PREFIX_ . 'taxonomies_to_show', $taxonomies );
+			$post_id			 = is_object( $post ) ? $post->ID : $post;
+			$terms				 = wp_get_object_terms( $post_id, $taxonomies );
 
 			foreach ( $terms as $term ) {
-				$links[] = sprintf(
-					'<a href="%1$s" title="%2$s %3$s">%3$s</a>',
-					esc_url( get_term_link( $term, $term->taxonomy ) ),
-					__( 'View all posts in', PT_CV_DOMAIN ),
-					$term->name
-				);
-
-				if ( ! isset( $pt_post_terms[$post_id] ) ) {
-					$pt_post_terms[$post_id] = array();
+				$term_html		 = '';
+				$term_slug		 = $term->slug;
+				$include_this	 = apply_filters( PT_CV_PREFIX_ . 'terms_include_this', true, $term ) && in_array( $term->taxonomy, $taxonomies_to_show );
+				if ( $include_this ) {
+					$href		 = esc_url( get_term_link( $term, $term->taxonomy ) );
+					$term_name	 = esc_attr( $term->name );
+					$class		 = esc_attr( PT_CV_PREFIX . 'tax-' . $term_slug );
+					$term_html	 = apply_filters( PT_CV_PREFIX_ . 'post_term_html', "<a href='$href' title='$term_name' class='$class'>{$term->name}</a>", $term );
+					$links[]	 = $term_html;
 				}
-				$pt_post_terms[$post_id][$term->slug] = $term->name;
+
+				$term_info							 = apply_filters( PT_CV_PREFIX_ . 'post_term', array( 'key' => $term_slug, 'value' => $term->name ), $term );
+				$post_terms[ $term_info[ 'key' ] ]	 = $term_info[ 'value' ];
+
+				// Add this term to terms list of an item
+				if ( !isset( $taxonomy_terms[ $term->taxonomy ] ) ) {
+					$taxonomy_terms[ $term->taxonomy ] = array();
+				}
+				$taxonomy_terms[ $term->taxonomy ][] = $term_html;
 			}
 
-			return implode( ', ', $links );
-		}
+			if ( $post_terms ) {
+				if ( !isset( $pt_cv_glb[ 'item_terms' ] ) ) {
+					$pt_cv_glb[ 'item_terms' ] = array();
+				}
 
-		/**
-		 * Update post view count
-		 *
-		 * @param string $post_id ID of post
-		 */
-		static function post_update_view_count( $post_id ) {
-			$meta_key = PT_CV_META_VIEW_COUNT;
-			$count    = get_post_meta( $post_id, $meta_key, true );
-			if ( ! $count ) {
-				$count = 0;
-			}
-			$count ++;
-			update_post_meta( $post_id, $meta_key, $count );
-		}
-
-		/**
-		 * Get post view count
-		 *
-		 * @param string $post_id ID of post
-		 */
-		static function post_get_view_count( $post_id ) {
-			$meta_key = PT_CV_META_VIEW_COUNT;
-			$count    = get_post_meta( $post_id, $meta_key, true );
-			if ( ! $count ) {
-				$count = 1;
+				$pt_cv_glb[ 'item_terms' ][ $post_id ] = $post_terms;
 			}
 
-			return _n( 'view', 'views', $count, PT_CV_DOMAIN );
+			return apply_filters( PT_CV_PREFIX_ . 'post_terms_output', implode( $sepechar, $links ), $links, $taxonomy_terms );
 		}
 
 		/**
@@ -332,16 +529,16 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @param string $arr Array of post data
 		 */
 		static function post_insert( $arr ) {
-			if ( ! $arr ) {
+			if ( !isset( $arr[ 'ID' ] ) ) {
 				return;
 			}
 			// Create post object
 			$my_post = array(
-				'ID'           => (int) $arr['ID'],
-				'post_type'    => PT_CV_POST_TYPE,
-				'post_content' => '',
-				'post_title'   => ! empty( $arr['title'] ) ? $arr['title'] : __( '(no title)', PT_CV_DOMAIN ),
-				'post_status'  => 'publish',
+				'ID'			 => (int) $arr[ 'ID' ],
+				'post_type'		 => PT_CV_POST_TYPE,
+				'post_content'	 => '',
+				'post_title'	 => !empty( $arr[ 'title' ] ) ? $arr[ 'title' ] : __( '(no title)', 'content-views-query-and-display-post-page' ),
+				'post_status'	 => 'publish',
 			);
 
 			// Insert the post into the database
@@ -358,25 +555,33 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		static function post_id_from_meta_id( $meta_id ) {
 
 			$post_id = 0;
-			if ( ! $meta_id ) {
+			if ( !$meta_id ) {
 				return $post_id;
 			}
 
 			// Query view which has view id = $meta_id
 			$pt_query = new WP_Query(
 				array(
-					'post_type'   => PT_CV_POST_TYPE,
-					'post_status' => 'publish',
-					'meta_key'    => PT_CV_META_ID,
-					'meta_value'  => esc_sql( $meta_id ),
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams
+				'suppress_filters'	 => true,
+				'post_type'			 => PT_CV_POST_TYPE,
+				'post_status'		 => 'publish',
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_key'			 => PT_CV_META_ID,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'meta_value'		 => cv_esc_sql( $meta_id ),
+				'cv_get_view'		 => true,
 				)
 			);
+
 			if ( $pt_query->have_posts() ) :
 				while ( $pt_query->have_posts() ):
 					$pt_query->the_post();
 					$post_id = get_the_ID();
 				endwhile;
 			endif;
+
+			self::reset_query();
 
 			return $post_id;
 		}
@@ -389,266 +594,263 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @return string
 		 */
 		static function array_get_first_key( $args ) {
-			return current( array_keys( $args ) );
+			return current( array_keys( (array) $args ) );
 		}
 
 		/**
-		 * Check valid request
-		 *
-		 * @param string $nonce_name  Name of nonce field
-		 * @param string $action_name name of action relates to nonce field
-		 */
-		static function _nonce_check( $nonce_name, $action_name ) {
-			$nonce_name = PT_CV_PREFIX_ . $nonce_name;
-			if ( ! isset( $_POST[$nonce_name] ) || ! wp_verify_nonce( $_POST[$nonce_name], PT_CV_PREFIX_ . $action_name ) ) {
-				print esc_html( __( 'Sorry, your nonce did not verify.', PT_CV_DOMAIN ) );
-				exit;
-			}
-		}
-
-		/**
-		 * Get view data
+		 * Get view settings from view ID
 		 *
 		 * @param string $meta_id ID of custom field
 		 *
 		 * @return array
 		 */
-		static function view_get_settings( $meta_id ) {
-			if ( ! $meta_id ) {
+		static function view_get_settings( $meta_id, &$post_id = null ) {
+			if ( !$meta_id ) {
 				return;
 			}
 
-			$post_id = PT_CV_Functions::post_id_from_meta_id( $meta_id );
+			do_action( PT_CV_PREFIX_ . 'get_view_settings' );
 
-			// Get view settings
-			if ( $post_id ) {
-				$view_settings = get_post_meta( $post_id, PT_CV_META_SETTINGS, true );
+			$view_settings = apply_filters( PT_CV_PREFIX_ . 'set_view_settings', array() );
 
-				/* Backward compatibility
-				 * since 1.3.2
-				 */
-				self::view_backward_comp( $view_settings );
-
-				return is_array( $view_settings ) ? $view_settings : array();
-			}
-
-			return array();
-		}
-
-		/**
-		 * Update values for some new options in new version (from options in old version)
-		 *
-		 * @param type $view_settings
-		 */
-		static function view_backward_comp( &$view_settings ) {
-			if ( ! $view_settings )
-				return $view_settings;
-
-			$taxonomies = isset( $view_settings[ PT_CV_PREFIX . 'taxonomy'] ) ? $view_settings[ PT_CV_PREFIX . 'taxonomy'] : array();
-			if ( $taxonomies ) {
-				$list = array( '__in', '__not_in' );
-				foreach ( $taxonomies as $taxonomy ) {
-					// Check if IN/NOT IN list has values. NOT IN list will overwite IN list
-					foreach ( $list as $ltype ) {
-						if ( isset( $view_settings[PT_CV_PREFIX . $taxonomy . $ltype] ) ) {
-							$view_settings[PT_CV_PREFIX . $taxonomy . '-terms']    = $view_settings[PT_CV_PREFIX . $taxonomy . $ltype];
-							$view_settings[PT_CV_PREFIX . $taxonomy . '-operator'] = ( $ltype == '__in' ) ? 'IN' : 'NOT IN';
-						}
-					}
+			if ( !$view_settings ) {
+				$post_id = PT_CV_Functions::post_id_from_meta_id( $meta_id );
+				if ( $post_id ) {
+					$view_settings = get_post_meta( $post_id, PT_CV_META_SETTINGS, true );
 				}
 			}
+
+			$GLOBALS[ 'cv_current_view' ] = $meta_id;
+			return apply_filters( PT_CV_PREFIX_ . 'view_settings', $view_settings );
 		}
 
 		/**
-		 * Process view $settings array, return HTML output
+		 * Process view settings, return View output
 		 *
-		 * @param string $id       The current view id
-		 * @param array  $settings The settings array
-		 * @param array  $pargs    The pagination settings array
+		 * @param string $view_id  View id
+		 * @param array  $settings Settings array
+		 * @param array  $pargs    Pagination settings
+		 * @param array  $sc_params    Shortcode parameters
 		 *
-		 * @return string HTML output of Content View
+		 * @return string View output
 		 */
-		static function view_process_settings( $id, $settings, $pargs = array() ) {
-			if ( empty( $settings ) ) {
-				return __( 'Empty settings', PT_CV_DOMAIN );
+		static function view_process_settings( $view_id, $settings, $pargs = array(), $sc_params = NULL ) {
+			if ( !defined( 'PT_CV_DOING_PREVIEW' ) && empty( $settings[ PT_CV_PREFIX . 'view-type' ] ) ) {
+				// phpcs:ignore WordPress.WP.I18n.MissingTranslatorsComment
+				return sprintf( __( 'Error: View %s may not exist', 'content-views-query-and-display-post-page' ), "<strong>$view_id</strong>" );
 			}
 
-			// Escaped value appropriate for use in a SQL query
-			global $pt_view_settings;
+			do_action( PT_CV_PREFIX_ . 'view_process_start' );
 
-			$pt_view_settings = array();
-			foreach ( $settings as $key => $value ) {
-				$pt_view_settings[$key] = esc_sql( $value );
+			global $pt_cv_glb, $pt_cv_id;
+
+			if ( !isset( $pt_cv_glb ) ) {
+				$pt_cv_glb = array();
 			}
 
-			// Get content type
-			global $pt_content_type;
-			$pt_content_type = $content_type = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'content-type', $pt_view_settings );
+			$pt_cv_id				 = $view_id;
+			$pt_cv_glb[ $pt_cv_id ]	 = array();
 
-			// Get view type
-			$view_type = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'view-type', $pt_view_settings );
-
-			// Store display settings
-			global $dargs, $pt_query_args;
-
-			$session_id = ( $pargs && isset( $pargs['session_id'] ) ) ? $pargs['session_id'] : 0;
-
-			if ( $session_id ) {
-				$session_data = array_merge(
-					array( '$args' => '', '$dargs' => '' ),
-					( false === ( $saved_settings = get_transient( PT_CV_PREFIX . 'view-data-' . $session_id ) ) ) ? array() : $saved_settings
-				);
-
-				$args  = $session_data['$args'];
-				$dargs = $session_data['$dargs'];
-			} else {
-				// Generate session key for pagination
-				global $pt_view_sid;
-				$pt_view_sid = $session_id = PT_CV_Functions::string_random();
-
-				// Store settings
-				set_transient( PT_CV_PREFIX . 'view-settings-' . $session_id, $settings, 30 * MINUTE_IN_SECONDS  );
+			// Do this for all cases
+			if ( isset( $settings[ PT_CV_PREFIX . 'post_status' ] ) ) {
+				$settings[ PT_CV_PREFIX . 'post_status' ] = self::refine_status( $settings );
 			}
 
-			if ( empty( $args ) || empty( $dargs ) ) {
-				$args  = PT_CV_Functions::view_filter_settings( $content_type, $pt_view_settings );
-				$dargs = PT_CV_Functions::view_display_settings( $view_type );
+			$view_settings								 = array_map( 'cv_esc_sql', $settings );
+			$pt_cv_glb[ $pt_cv_id ][ 'view_settings' ]	 = $view_settings;
 
-				// Filter
-				$dargs = apply_filters( PT_CV_PREFIX_ . 'all_display_settings', $dargs );
-				$args  = apply_filters( PT_CV_PREFIX_ . 'query_parameters', $args );
+			$content_type	 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'content-type', $view_settings );
+			$view_type		 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'view-type', $view_settings );
+			$view_type		 = apply_filters( PT_CV_PREFIX_ . 'view_layout', $view_type, $view_id, $view_settings, $sc_params );
+			$current_page	 = self::get_current_page( $pargs );
 
-				// Store view data
-				set_transient(
-					PT_CV_PREFIX . 'view-data-' . $session_id,
-					array(
-						'$args'  => $args,
-						'$dargs' => $dargs,
-					), 30 * MINUTE_IN_SECONDS
-				);
+			$pt_cv_glb[ $pt_cv_id ][ 'content_type' ]	 = $content_type;
+			$pt_cv_glb[ $pt_cv_id ][ 'view_type' ]		 = $view_type;
+			$pt_cv_glb[ $pt_cv_id ][ 'current_page' ]	 = $current_page;
+
+			# Important: store current View ID, prevent it from being modified when process posts which contains View shortcode
+			$cv_live_id = $view_id;
+
+			$rebuild = isset( $view_settings[ PT_CV_PREFIX . 'rebuild' ] ) ? $view_settings[ PT_CV_PREFIX . 'rebuild' ] : false;
+			$dargs	 = PT_CV_Functions::view_display_settings( $view_type, $dargs );
+			$args	 = $rebuild ? $rebuild : PT_CV_Functions::view_filter_settings( $content_type, $view_settings );
+
+			if ( $sc_params ) {
+				$view_settings[ PT_CV_PREFIX . 'shortcode_atts' ] = $sc_params;
+			} elseif ( isset( $view_settings[ PT_CV_PREFIX . 'shortcode_atts' ] ) ) {
+				$sc_params = $view_settings[ PT_CV_PREFIX . 'shortcode_atts' ];
 			}
+			$pt_cv_glb[ $pt_cv_id ][ 'shortcode_params' ] = $sc_params;
 
-			// Pagination settings
 			PT_CV_Functions::view_get_pagination_settings( $dargs, $args, $pargs );
 
-			// Validate settings, if some required parameters are missing, show error and exit
-			$error = apply_filters( PT_CV_PREFIX_ . 'validate_settings', array(), $args );
+			$dargs								 = apply_filters( PT_CV_PREFIX_ . 'all_display_settings', $dargs );
+			$args								 = apply_filters( PT_CV_PREFIX_ . 'query_parameters', $args );
+			$pt_cv_glb[ $pt_cv_id ][ 'dargs' ]	 = $dargs;
+			$pt_cv_glb[ $pt_cv_id ][ 'args' ]	 = $args;
+			do_action( PT_CV_PREFIX_ . 'add_global_variables' );
 
-			// Return error message
+			// Validate settings, if some required parameters are missing, show error and exit
+			$error = !$rebuild ? apply_filters( PT_CV_PREFIX_ . 'validate_settings', array(), $args ) : false;
 			if ( $error ) {
 				return ( implode( '</p><p>', $error ) );
 			}
 
-			// Update global query parameters variable
-			$pt_query_args = $args;
+			$content_items	 = $pt_query		 = $empty_result	 = null;
 
-			do_action( PT_CV_PREFIX_ . 'add_global_variables' );
+			// What kind of content to display
+			$pt_cv_glb[ $pt_cv_id ][ 'display_what' ] = apply_filters( PT_CV_PREFIX_ . 'display_what', 'post' );
+			if ( $pt_cv_glb[ $pt_cv_id ][ 'display_what' ] === 'post' ) {
+				extract( self::get_posts_list( $args, $view_type ) );
+			} else {
+				$content_items = apply_filters( PT_CV_PREFIX_ . 'view_content', array() );
+			}
 
-			/**
-			 * Output Items
-			 */
+			$pt_cv_id = $cv_live_id;
 
-			// Store HTML output of each item
-			$content_items = array();
+			if ( apply_filters( PT_CV_PREFIX_ . 'hide_empty_result', false ) && $empty_result ) {
+				$html = '';
+			} else {
+				// Wrap items
+				$html = PT_CV_Html::content_items_wrap( $content_items, $current_page, $args[ 'posts_per_page' ], $pt_cv_id );
+
+				// Show pagination
+				if ( $pt_query && apply_filters( PT_CV_PREFIX_ . 'show_pagination', PT_CV_Functions::nonajax_or_firstpage( $dargs, $current_page ) ) ) {
+					// Total post founds
+					$found_posts = (int) apply_filters( PT_CV_PREFIX_ . 'found_posts', $pt_query->found_posts );
+
+					// Total number of items
+					$total_items = ( $args[ 'limit' ] > 0 && $found_posts > $args[ 'limit' ] ) ? $args[ 'limit' ] : $found_posts;
+					$total_items = apply_filters( PT_CV_PREFIX_ . 'total_posts', $total_items );
+
+					// Total number of pages
+					$items_per_page	 = (int) PT_CV_Functions::setting_value( PT_CV_PREFIX . 'pagination-items-per-page', $view_settings );
+					$max_num_pages	 = ceil( $total_items / $items_per_page );
+					$max_num_pages	 = (int) $max_num_pages;
+
+					$pt_cv_glb[ $pt_cv_id ][ 'pagination_info' ] = compact( "total_items", "max_num_pages", "current_page" );
+
+					// Output pagination
+					if ( $max_num_pages > 1 ) {
+						if ( $dargs[ 'pagination-settings' ][ 'type' ] === 'ajax' ) {
+							cv_comp_pagination_settings( 'set', $view_settings );
+						}
+
+						$html .= "\n" . PT_CV_Html::pagination_output( $max_num_pages, $current_page, $pt_cv_id );
+					} else {
+						if ( $max_num_pages == 1 && defined( 'PT_CV_DOING_PREVIEW' ) ) {
+							$reason = sprintf( '%s %s', ($total_items == $found_posts) ? __( 'the number of results', 'content-views-query-and-display-post-page' ) : __( 'the <b>Limit</b> value', 'content-views-query-and-display-post-page' ), __( 'is less than or equal to (&le;) the <b>Items per page</b> value', 'content-views-query-and-display-post-page' ) );
+							$html .= "\n" . sprintf( '<p class="alert alert-warning" style="padding: 10px 5px">%s %s.</p>', __( '[Preview only] Pagination is disabled when there is only 1 page, because of', 'content-views-query-and-display-post-page' ), $reason );
+						}
+					}
+				}
+			}
+
+			do_action( PT_CV_PREFIX_ . 'view_process_end' );
+
+			return apply_filters( PT_CV_PREFIX_ . 'view_html', $html );
+		}
+
+		/**
+		 * Query posts
+		 *
+		 * @global mixed $post
+		 * @param array $args
+		 * @param string $view_type
+		 * @return array
+		 */
+		static function get_posts_list( $args, $view_type ) {
+			$empty_result	 = false;
+			$content_items	 = array();
+			$args			 = apply_filters( PT_CV_PREFIX_ . 'query_params', $args );
 
 			// The Query
 			do_action( PT_CV_PREFIX_ . 'before_query' );
-
 			$pt_query = new WP_Query( $args );
+			do_action( PT_CV_PREFIX_ . 'after_query', $pt_query->request );
 
-			do_action( PT_CV_PREFIX_ . 'after_query' );
-
+			//DEBUG_QUERY
+			//print_r( $pt_query->request );
 			// The Loop
 			if ( $pt_query->have_posts() ) {
+				do_action( PT_CV_PREFIX_ . 'before_process_item' );
+
+				$all_posts	 = array();
+				$post_idx	 = 0;
 				while ( $pt_query->have_posts() ) {
 					$pt_query->the_post();
 					global $post;
 
-					// Output HTML for this item
-					$content_items[$post->ID] = PT_CV_Html::view_type_output( $view_type, $post );
+					if ( apply_filters( PT_CV_PREFIX_ . 'show_this_post', $post ) ) {
+						$content_items[ $post->ID ]	 = PT_CV_Html::view_type_output( $view_type, $post, $post_idx++ );
+						$all_posts[ $post->ID ]		 = $post;
+					}
 				}
+				$GLOBALS[ 'cv_posts' ] = $all_posts;
+
+				do_action( PT_CV_PREFIX_ . 'after_process_item' );
 			} else {
-				// Get no post found class
-				$_class = apply_filters( PT_CV_PREFIX_ . 'content_no_post_found_class', 'alert alert-warning' );
-
-				// Get no post found text
-				$_text = apply_filters( PT_CV_PREFIX_ . 'content_no_post_found_text', __( 'No post found', PT_CV_DOMAIN ) );
-
-				// Output HTML
-				$content_items[] = sprintf( '<div class="%1$s">%2$s</div>', esc_attr( $_class ), balanceTags( $_text ) );
+				$_class			 = apply_filters( PT_CV_PREFIX_ . 'content_no_post_found_class', PT_CV_PREFIX . 'no-post' );
+				$_text			 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'noPostFound' ) ? trim( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'noPostText' ) ) : PT_CV_Html::no_post_found();
+				$content_items[] = sprintf( '<div class="%s">%s</div>', esc_attr( $_class ), wp_kses_post( $_text ) );
+				$empty_result	 = true;
+				PT_CV_Functions::set_global_variable( 'no_post_found', $empty_result );
 			}
 
-			// Restore original Post Data
-			wp_reset_postdata();
+			self::reset_query();
 
-			// Filter array of items
-			$content_items = apply_filters( PT_CV_PREFIX_ . 'content_items', $content_items );
-
-			/**
-			 * Output Pagination
-			 */
-			$current_page = ( isset( $pargs['page'] ) && $pargs['page'] > 1 ) ? $pargs['page'] : 1;
-			$html         = PT_CV_Html::content_items_wrap( $content_items, $current_page, $args['posts_per_page'], $id );
-
-			// Append Pagination HTML if this is first page, or not Ajax calling
-			if ( $args['posts_per_page'] > 0 && $current_page === 1 ) {
-				// Total post founds
-				$found_posts = apply_filters( PT_CV_PREFIX_ . 'found_posts', $pt_query->found_posts );
-
-				// Total number of items
-				$total_items = ( $args['limit'] > 0 && $found_posts > $args['limit'] ) ? $args['limit'] : $found_posts;
-
-				// Total number of pages
-				$max_num_pages = ceil( $total_items / $args['posts_per_page'] );
-
-				// Output pagination
-				$html .= "\n" . PT_CV_Html::pagination_output( $max_num_pages, $session_id );
-			}
-
-			return $html;
+			return array( 'content_items' => apply_filters( PT_CV_PREFIX_ . 'content_items', $content_items, $view_type ), 'pt_query' => $pt_query, 'empty_result' => $empty_result );
 		}
 
 		/**
 		 * Get query parameters of View
 		 *
-		 * @param string $content_type The current content type
-		 * @param array $pt_view_settings The settings of View
+		 * @param string $content_type     The current content type
+		 * @param array  $view_settings The settings of View
+		 *
 		 * @return array
 		 */
-		static function view_filter_settings( $content_type, $pt_view_settings ) {
+		static function view_filter_settings( $content_type, $view_settings ) {
 			/**
-			* Get Query parameters
-			* Set default values
-			*/
+			 * Get Query parameters
+			 * Set default values
+			 */
 			$args = array(
-				'post_type'           => $content_type,
-				'post_status'         => 'publish',
-				'ignore_sticky_posts' => 1,
+				'post_type'		 => apply_filters( PT_CV_PREFIX_ . 'post_type', $content_type ),
+				'post_status'	 => apply_filters( PT_CV_PREFIX_ . 'post_status', array( 'publish' ) ),
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- This is our post exclusion feature
+				'post__not_in'	 => array(),
 			);
 
-			// Post in
-			if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post__in', $pt_view_settings ) ) {
-				$post_in          = PT_CV_Functions::string_to_array( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post__in', $pt_view_settings ) );
-				$args['post__in'] = array_map( 'intval', array_filter( $post_in ) );
+			// Ignore sticky posts
+			$args[ 'ignore_sticky_posts' ] = apply_filters( PT_CV_PREFIX_ . 'ignore_sticky_posts', 1 );
+
+			$post_in = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post__in', $view_settings );
+			$post_in = array_filter( PT_CV_Functions::string_to_array( $post_in ) );
+			if ( $post_in ) {
+				$args[ 'post__in' ] = array_map( 'intval', $post_in );
 			}
 
-			// Post not in
-			if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post__not_in', $pt_view_settings ) ) {
-				$post_not_in          = PT_CV_Functions::string_to_array( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post__not_in', $pt_view_settings ) );
-				$args['post__not_in'] = array_map( 'intval', array_filter( $post_not_in ) );
+			$post_not_in = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post__not_in', $view_settings );
+			$post_not_in = array_filter( PT_CV_Functions::string_to_array( $post_not_in ) );
+			if ( $post_not_in ) {
+				// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- This is our post exclusion feature
+				$args[ 'post__not_in' ] = array_map( 'intval', $post_not_in );
 			}
-
-			$args['post__not_in'] = apply_filters( PT_CV_PREFIX_ . 'post__not_in', isset( $args['post__not_in'] ) ? $args['post__not_in'] : array(), $pt_view_settings );
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- This is our post exclusion feature
+			$args[ 'post__not_in' ] = apply_filters( PT_CV_PREFIX_ . 'post__not_in', $args[ 'post__not_in' ], $view_settings );
 
 			// Parent page
-			if ( $content_type == 'page' ) {
-				$post_parent = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post_parent', $pt_view_settings );
-				if ( ! empty( $post_parent ) ) {
-					$args['post_parent'] = (int) $post_parent;
+			if ( in_array( $content_type, apply_filters( PT_CV_PREFIX_ . 'hierarchical_post_type', array( 'page' ) ) ) ) {
+				$post_parent = apply_filters( PT_CV_PREFIX_ . 'post_parent_id', PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post_parent', $view_settings ) );
+				if ( !empty( $post_parent ) ) {
+					$args[ 'post_parent' ] = (int) $post_parent;
 				}
 			}
 
-			// Advance settings
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams
+			$args[ 'suppress_filters' ] = true;
+
 			PT_CV_Functions::view_get_advanced_settings( $args, $content_type );
 
 			return $args;
@@ -658,15 +860,13 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * Get display parameters of View
 		 *
 		 * @param string $view_type The view type of View
+		 *
 		 * @return array
 		 */
-		static function view_display_settings( $view_type ) {
-			/**
-			 * Get Display parameters
-			 */
+		static function view_display_settings( $view_type, &$dargs = null ) {
 			$dargs = array();
 
-			$dargs['view-type'] = $view_type;
+			$dargs[ 'view-type' ] = $view_type;
 
 			// Field settings of a item
 			PT_CV_Functions::view_get_display_settings( $dargs );
@@ -675,7 +875,9 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 			PT_CV_Functions::view_get_other_settings( $dargs );
 
 			// View type settings
-			$dargs['view-type-settings'] = PT_CV_Functions::settings_values_by_prefix( PT_CV_PREFIX . $view_type . '-' );
+			$dargs[ 'view-type-settings' ] = PT_CV_Functions::settings_values_by_prefix( PT_CV_PREFIX . $view_type . '-' );
+
+			PT_CV_Functions::set_global_variable( 'dargs', $dargs );
 
 			return $dargs;
 		}
@@ -687,153 +889,97 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @param string $content_type The content type
 		 */
 		static function view_get_advanced_settings( &$args, $content_type ) {
-			global $pt_view_settings;
+			$view_settings		 = PT_CV_Functions::get_global_variable( 'view_settings' );
+			$advanced_settings	 = (array) PT_CV_Functions::setting_value( PT_CV_PREFIX . 'advanced-settings', $view_settings );
 
-			$advanced_settings = (array) PT_CV_Functions::setting_value( PT_CV_PREFIX . 'advanced-settings', $pt_view_settings );
 			if ( $advanced_settings ) {
 				foreach ( $advanced_settings as $setting ) {
 					switch ( $setting ) {
 
-						// Author
 						case 'author':
-							$author_in = PT_CV_Functions::string_to_array( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'author__in', $pt_view_settings ) );
+							$wp37			 = PT_CV_Functions::wp_version_compare( '3.7' );
+							$author_in		 = array_filter( PT_CV_Functions::string_to_array( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'author__in', $view_settings ) ) );
+							$author_not_in	 = array_filter( PT_CV_Functions::string_to_array( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'author__not_in', $view_settings ) ) );
 
-							// Check if using Wordpress version 3.7 or higher
-							$version_gt_37 = PT_CV_Functions::wp_version_compare( '3.7' );
+							if ( $author_in ) {
+								$args = array_merge(
+									$args, $wp37 ? array( 'author__in' => array_map( 'intval', $author_in ) ) : array( 'author' => intval( $author_in[ 0 ] ) )
+								);
+							}
 
-							if ( $version_gt_37 ) {
-								$author_not_in = PT_CV_Functions::string_to_array( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'author__not_in', $pt_view_settings ) );
-
-								// Author in
-								if ( ! empty( $author_in[0] ) ) {
-									$args = array_merge(
-										$args, array(
-											'author__in' => array_map( 'intval', $author_in ),
-										)
-									);
-								}
-
-								// Author not in
-								if ( ! empty( $author_not_in[0] ) ) {
-									$args = array_merge(
-										$args, array(
-											'author__not_in' => array_map( 'intval', $author_not_in ),
-										)
-									);
-								}
-							} else {
-								// Author = ID
-								if ( ! empty( $author_in[0] ) ) {
-									$args = array_merge(
-										$args, array(
-											'author' => intval( $author_in[0] ),
-										)
-									);
-								}
+							if ( $author_not_in && $wp37 ) {
+								$args = array_merge(
+									$args, array( 'author__not_in' => array_map( 'intval', $author_not_in ) )
+								);
 							}
 
 							break;
 
-						// Status
 						case 'status':
-							$args = array_merge(
+							$status	 = PT_CV_Functions::string_to_array( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post_status', $view_settings, 'publish' ) );
+							$args	 = array_merge(
 								$args, array(
-									'post_status' => PT_CV_Functions::string_to_array( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'post_status', $pt_view_settings, 'publish' ) ),
+								'post_status' => apply_filters( PT_CV_PREFIX_ . 'post_status', $status ),
 								)
 							);
 							break;
 
-						// Search
 						case 'search':
-							if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . 's', $pt_view_settings ) ) {
+							if ( $search_val = PT_CV_Functions::setting_value( PT_CV_PREFIX . 's', $view_settings ) ) {
 								$args = array_merge(
 									$args, array(
-										's' => PT_CV_Functions::setting_value( PT_CV_PREFIX . 's', $pt_view_settings ),
+									's' => $search_val,
 									)
 								);
 							}
 							break;
 
-						// Taxonomy
 						case 'taxonomy':
-							// No taxonomy found
-							if ( ! PT_CV_Functions::setting_value( PT_CV_PREFIX . 'taxonomy', $pt_view_settings ) ) {
+							$taxonomies = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'taxonomy', $view_settings );
+							if ( !$taxonomies ) {
 								break;
 							}
 
-							// All settings of taxonomies
-							$taxonomy_setting = array();
-
-							// Selected taxonomies
-							$taxonomies = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'taxonomy', $pt_view_settings );
-
-							// Get Terms & criterias (In, Not in)
+							$tax_settings = array();
 							foreach ( $taxonomies as $taxonomy ) {
-								if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . $taxonomy . '-terms', $pt_view_settings ) ) {
-									// Get operator
-									$operator = PT_CV_Functions::setting_value( PT_CV_PREFIX . $taxonomy . '-operator', $pt_view_settings, 'IN' );
+								$terms	 = (array) PT_CV_Functions::setting_value( PT_CV_PREFIX . $taxonomy . '-terms', $view_settings );
+								$terms	 = apply_filters( PT_CV_PREFIX_ . 'selected_terms', $terms, $taxonomy );
+								if ( $terms ) {
+									$operator = PT_CV_Functions::setting_value( PT_CV_PREFIX . $taxonomy . '-operator', $view_settings, 'IN' );
+									if ( empty( $operator ) || ($operator === 'AND' && count( $terms ) == 1) ) {
+										$operator = 'IN';
+									}
 
-									$taxonomy_setting[] = array(
-										'taxonomy' => $taxonomy,
-										'field'    => 'slug',
-										'terms'    => (array) PT_CV_Functions::setting_value( PT_CV_PREFIX . $taxonomy . '-terms', $pt_view_settings ),
-										'operator' => $operator,
+									$tax_settings[] = array(
+										'taxonomy'			 => $taxonomy,
+										'field'				 => 'slug',
+										'terms'				 => $terms,
+										'operator'			 => $operator,
+										/**
+										 * @since 1.7.2
+										 * Bug: "No post found" when one of selected terms is hierarchical & operator is AND
+										 */
+										'include_children'	 => apply_filters( PT_CV_PREFIX_ . 'include_children', $operator == 'AND' ? false : true  )
 									);
 								}
 							}
 
-							// Get Taxonomy relation if there are more than 1 selected taxonomies | set In & Not in of a taxonomy
-							if ( count( $taxonomies ) > 1 || count( $taxonomy_setting ) > 1 ) {
-								$taxonomy_setting['relation'] = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'taxonomy-relation', $pt_view_settings, 'AND' );
+							if ( count( $tax_settings ) > 1 ) {
+								$tax_settings[ 'relation' ] = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'taxonomy-relation', $view_settings, 'AND' );
 							}
 
-							// Filter taxonomy with Custom post types
-							$taxonomy_setting_ = apply_filters( PT_CV_PREFIX_ . 'taxonomy_setting', $taxonomy_setting );
-
-							$args = array_merge( $args, array( 'tax_query' => $taxonomy_setting_ ) );
+							// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- This is our taxonomy filter feature
+							$args = array_merge( $args, array( 'tax_query' => apply_filters( PT_CV_PREFIX_ . 'taxonomy_setting', $tax_settings ) ) );
 							break;
 
-						// Order
 						case 'order':
-
-							$order_settings = array();
-
-							// Advanced order by
-							if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . $content_type . '-orderby', $pt_view_settings ) ) {
-
-								// Get meta key to order by
-								$meta_key = PT_CV_Functions::setting_value( PT_CV_PREFIX . $content_type . '-orderby', $pt_view_settings );
-
-								// Use 'meta_value_num' for numeric values
-								global $pt_content_type;
-								$all_meta_numeric_values = apply_filters( PT_CV_PREFIX_ . 'meta_numeric_values', array() );
-
-								// Get numeric values of selected content type
-								$meta_numeric_values = isset( $all_meta_numeric_values[$pt_content_type] ) ? $all_meta_numeric_values[$pt_content_type] : array();
-								$meta_orderby        = array_key_exists( $meta_key, (array) $meta_numeric_values ) ? 'meta_value_num' : 'meta_value';
-								$order_settings      = array(
-									'meta_key' => isset( $meta_numeric_values[$meta_key] ) ? $meta_numeric_values[$meta_key] : $meta_key,
-									'orderby'  => $meta_orderby,
-									'order'    => PT_CV_Functions::setting_value( PT_CV_PREFIX . 'advanced-order', $pt_view_settings ),
-								);
-
-							} else {
-								// Common order by
-								$orderby          = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'orderby', $pt_view_settings );
-								$order_by_options = array_keys( PT_CV_Values::post_regular_orderby() );
-
-								if ( in_array( $orderby, $order_by_options ) ) {
-									$order_settings = array(
-										'orderby' => $orderby,
-										'order'   => PT_CV_Functions::setting_value( PT_CV_PREFIX . 'order', $pt_view_settings )
-									);
-								}
-							}
-
-							$args = array_merge( $args, $order_settings );
-							break;
-
-						default:
+							$orderby		 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'orderby', $view_settings );
+							$order			 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'order', $view_settings );
+							$order_settings	 = apply_filters( PT_CV_PREFIX_ . 'order_setting', array(
+								'orderby'	 => $orderby,
+								'order'		 => $orderby ? $order : '',
+								) );
+							$args			 = array_merge( $args, $order_settings );
 							break;
 					}
 				}
@@ -846,67 +992,54 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @param array $dargs The settings array of Fields
 		 */
 		static function view_get_display_settings( &$dargs ) {
-			global $pt_view_settings;
+			$view_settings	 = PT_CV_Functions::get_global_variable( 'view_settings' );
+			$view_type		 = $dargs[ 'view-type' ];
 
-			$view_type = $dargs['view-type'];
+			$dargs[ 'layout-format' ]	 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'layout-format', $view_settings );
+			$dargs[ 'number-columns' ]	 = apply_filters( PT_CV_PREFIX_ . 'item_per_row', PT_CV_Functions::setting_value( PT_CV_PREFIX . $view_type . '-' . 'number-columns', $view_settings, 1 ) );
+			$dargs[ 'number-rows' ]		 = PT_CV_Functions::setting_value( PT_CV_PREFIX . $view_type . '-' . 'number-rows', $view_settings, 1 );
 
-			/**
-			 * Layout format
-			 */
-			$dargs['layout-format'] = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'layout-format', $pt_view_settings );
-
-			/**
-			 * Columns count & Rows count
-			 */
-			$dargs['number-columns'] = PT_CV_Functions::setting_value( PT_CV_PREFIX . $view_type . '-' . 'number-columns', $pt_view_settings, 1 );
-			$dargs['number-rows']    = PT_CV_Functions::setting_value( PT_CV_PREFIX . $view_type . '-' . 'number-rows', $pt_view_settings, 1 );
-
-			/**
-			 * Fields settings
-			 */
-			$cfields_settings = PT_CV_Functions::settings_values_by_prefix( PT_CV_PREFIX . 'show-field-' );
-			$cfields          = (array) array_keys( (array) $cfields_settings );
+			$cfields_settings	 = PT_CV_Functions::settings_values_by_prefix( PT_CV_PREFIX . 'show-field-' );
+			$cfields			 = (array) array_keys( (array) $cfields_settings );
 			foreach ( $cfields as $field ) {
-				// If show this field
-				if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'show-field-' . $field, $pt_view_settings ) ) {
-					// Add this field to display fields list
-					$dargs['fields'][] = $field;
+				if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'show-field-' . $field, $view_settings ) ) {
+					$dargs[ 'fields' ][] = $field;
 
-					// Get field settings
 					switch ( $field ) {
+						case 'title':
+							$prefix			 = PT_CV_PREFIX . 'field-title-';
+							$field_setting	 = PT_CV_Functions::settings_values_by_prefix( $prefix );
 
-						// Get thumbnail settings
+							$dargs[ 'field-settings' ][ $field ] = apply_filters( PT_CV_PREFIX_ . 'field_title_setting_values', $field_setting, $prefix );
+
+							break;
+
 						case 'thumbnail':
-							$prefix = PT_CV_PREFIX . 'field-thumbnail-';
-							$field_setting = PT_CV_Functions::settings_values_by_prefix( $prefix );
+							$prefix			 = PT_CV_PREFIX . 'field-thumbnail-';
+							$field_setting	 = PT_CV_Functions::settings_values_by_prefix( $prefix );
 
-							$dargs['field-settings'][$field] = apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_setting_values', $field_setting, $prefix );
+							$dargs[ 'field-settings' ][ $field ] = apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_setting_values', $field_setting, $prefix );
 
 							break;
 
-						// Get meta fields settings
 						case 'meta-fields':
-							$prefix               = PT_CV_PREFIX . 'meta-fields-';
-							$field_setting = PT_CV_Functions::settings_values_by_prefix( $prefix );
+							$prefix			 = PT_CV_PREFIX . 'meta-fields-';
+							$field_setting	 = PT_CV_Functions::settings_values_by_prefix( $prefix );
 
-							$dargs['field-settings'][$field] = apply_filters( PT_CV_PREFIX_ . 'field_meta_fields_setting_values', $field_setting, $prefix );
+							$dargs[ 'field-settings' ][ $field ] = apply_filters( PT_CV_PREFIX_ . 'field_meta_fields_setting_values', $field_setting, $prefix );
 
 							break;
 
-						// Get content settings
 						case 'content':
-							$prefix = PT_CV_PREFIX . 'field-content-';
-							$field_setting = PT_CV_Functions::settings_values_by_prefix( $prefix );
+							$prefix			 = PT_CV_PREFIX . 'field-content-';
+							$field_setting	 = PT_CV_Functions::settings_values_by_prefix( $prefix );
 
-							if ( $field_setting['show'] == 'excerpt' ) {
+							if ( $field_setting[ 'show' ] == 'excerpt' ) {
 								$field_setting = array_merge( $field_setting, PT_CV_Functions::settings_values_by_prefix( PT_CV_PREFIX . 'field-excerpt-' ) );
 							}
 
-							$dargs['field-settings'][$field] = apply_filters( PT_CV_PREFIX_ . 'field_content_setting_values', $field_setting, $prefix );
+							$dargs[ 'field-settings' ][ $field ] = apply_filters( PT_CV_PREFIX_ . 'field_content_setting_values', $field_setting, $prefix );
 
-							break;
-
-						default:
 							break;
 					}
 				}
@@ -921,42 +1054,47 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @param array $pargs The pagination settings array
 		 */
 		static function view_get_pagination_settings( &$dargs, &$args, $pargs ) {
-			global $pt_view_settings;
+			$view_settings				 = PT_CV_Functions::get_global_variable( 'view_settings' );
+			$limit						 = trim( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'limit', $view_settings ) );
+			$limit						 = ( empty( $limit ) || $limit === '-1' ) ? 10000000 : $limit;
+			$limit						 = (int) apply_filters( PT_CV_PREFIX_ . 'settings_args_limit', $limit );
+			$args[ 'limit' ]			 = $args[ 'posts_per_page' ]	 = $limit;
+			$offset						 = 0;
 
-			// Get Limit value
-			$limit         = trim( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'limit', $pt_view_settings ) );
-			$limit         = ( empty( $limit ) || $limit === '-1' ) ? 10000000 : (int) $limit;
-			$args['limit'] = $args['posts_per_page'] = $limit;
-			$offset        = 0;
-
-			// Get pagination enable/disable
-			$pagination = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'enable-pagination', $pt_view_settings );
-			if ( $pagination ) {
-				$prefix = PT_CV_PREFIX . 'pagination-';
-				$field_setting = PT_CV_Functions::settings_values_by_prefix( $prefix );
-
-				$dargs['pagination-settings'] = apply_filters( PT_CV_PREFIX_ . 'pagination_settings', $field_setting, $prefix );
-
-				// If Items per page is set, get its value
-				$posts_per_page = isset( $dargs['pagination-settings']['items-per-page'] ) ? (int) $dargs['pagination-settings']['items-per-page'] : $limit;
-
-				if ( $posts_per_page > $limit ) {
-					$posts_per_page = $limit;
+			$pagination = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'enable-pagination', $view_settings );
+			if ( $pagination || ContentViews_Block::is_pure_block() ) {
+				$prefix							 = PT_CV_PREFIX . 'pagination-';
+				$field_setting					 = PT_CV_Functions::settings_values_by_prefix( $prefix );
+				$dargs[ 'pagination-settings' ]	 = apply_filters( PT_CV_PREFIX_ . 'pagination_settings', $field_setting, $prefix );
+				if ( !isset( $dargs[ 'pagination-settings' ][ 'type' ] ) ) {
+					$dargs[ 'pagination-settings' ][ 'type' ] = 'ajax';
 				}
 
-				// Set 'posts_per_page' parameter
-				$args['posts_per_page'] = $posts_per_page;
+				if ( $dargs[ 'pagination-settings' ][ 'type' ] === 'normal' ) {
+					$dargs[ 'pagination-settings' ][ 'style' ] = '';
+				}
 
-				// Get offset
-				if ( isset( $pargs['page'] ) ) {
-					$offset = $posts_per_page * ( (int) $pargs['page'] - 1 );
+				$ppp	 = $og_ppp	 = isset( $dargs[ 'pagination-settings' ][ 'items-per-page' ] ) ? (int) $dargs[ 'pagination-settings' ][ 'items-per-page' ] : $limit;
+				if ( $ppp > $limit ) {
+					$ppp = $limit;
+				}
+				$args[ 'posts_per_page' ] = $ppp;
+
+				$paged = (int) self::get_current_page( $pargs );
+
+				// Prevent out of range pages show beyond posts
+				if ( $og_ppp && $paged > ceil( $limit / $og_ppp ) ) {
+					$paged = ceil( $limit / $og_ppp );
+				}
+
+				$offset	 = $ppp * ( $paged - 1 );
+				if ( intval( $args[ 'posts_per_page' ] ) > $limit - $offset ) {
+					$args[ 'posts_per_page' ] = $limit - $offset;
 				}
 			}
 
-			$offset = apply_filters( PT_CV_PREFIX_ . 'settings_args_offset', $offset );
-
-			// Set 'offset' parameter
-			$args['offset'] = $offset;
+			$args[ 'offset' ]			 = apply_filters( PT_CV_PREFIX_ . 'settings_args_offset', $offset );
+			$args[ 'by_contentviews' ]	 = true;
 		}
 
 		/**
@@ -965,10 +1103,9 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @param array $dargs The settings array of Fields
 		 */
 		static function view_get_other_settings( &$dargs ) {
-			$prefix = PT_CV_PREFIX . 'other-';
-			$field_setting = PT_CV_Functions::settings_values_by_prefix( $prefix );
-
-			$dargs['other-settings'] = apply_filters( PT_CV_PREFIX_ . 'other_settings', $field_setting );
+			$prefix						 = PT_CV_PREFIX . 'other-';
+			$field_setting				 = PT_CV_Functions::settings_values_by_prefix( $prefix );
+			$dargs[ 'other-settings' ]	 = apply_filters( PT_CV_PREFIX_ . 'other_settings', $field_setting );
 		}
 
 		/**
@@ -981,43 +1118,37 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 				return;
 			}
 
-			PT_CV_Functions::_nonce_check( 'form_nonce', 'view_submit' );
-
-			/**
-			 * INSERT VIEW
-			 */
-			// View title
-			$title = esc_sql( $_POST[PT_CV_PREFIX . 'view-title'] );
-
-			// Current post id ( 0 if new view )
-			$cur_post_id = esc_sql( $_POST[PT_CV_PREFIX . 'post-id'] );
-
-			// Insert post
-			if ( ! $cur_post_id ) {
-				$post_id = PT_CV_Functions::post_insert( array( 'ID' => $cur_post_id, 'title' => $title ) );
-			} else {
-				$post_id = $cur_post_id;
+			if ( !isset( $_POST[ PT_CV_PREFIX_ . 'form_nonce' ] ) || !wp_verify_nonce( sanitize_key( wp_unslash( $_POST[ PT_CV_PREFIX_ . 'form_nonce' ] ) ), PT_CV_PREFIX_ . 'view_submit' ) ) {
+				return;
 			}
 
-			/**
-			 * ADD/UPDATE CUSTOM FIELDS
-			 */
-			// Get current view id, = 0 if it is new view
-			$cur_view_id = esc_sql( $_POST[PT_CV_PREFIX . 'view-id'] );
-			$view_id     = empty( $cur_view_id ) ? PT_CV_Functions::string_random() : $cur_view_id;
-			update_post_meta( $post_id, PT_CV_META_ID, $view_id );
-			update_post_meta( $post_id, PT_CV_META_SETTINGS, (array) $_POST );
+			// Insert View
+			$title	 = isset( $_POST[ PT_CV_PREFIX . 'view-title' ] ) ? sanitize_text_field( wp_unslash( $_POST[ PT_CV_PREFIX . 'view-title' ] ) ) : '';
+			$cur_pid = isset( $_POST[ PT_CV_PREFIX . 'post-id' ] ) ? absint( wp_unslash( $_POST[ PT_CV_PREFIX . 'post-id' ] ) ) : 0;
+			if ( !$cur_pid ) {
+				$post_id = PT_CV_Functions::post_insert( array( 'ID' => 0, 'title' => $title ) );
+			} else {
+				$post_id = absint( $cur_pid );
+			}
 
-			// Update post title
+			// Add/Update View data
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized in cv_sanitize_vid
+			$view_id = empty( $_POST[ PT_CV_PREFIX . 'view-id' ] ) ? PT_CV_Functions::string_random() : cv_sanitize_vid( $_POST[ PT_CV_PREFIX . 'view-id' ] );
+			update_post_meta( $post_id, PT_CV_META_ID, $view_id );
+			update_post_meta( $post_id, PT_CV_META_SETTINGS, apply_filters( PT_CV_PREFIX_ . 'pre_save_view_data', $_POST ) );
+
+			// Update View title
 			if ( strpos( $title, '[ID:' ) === false ) {
 				PT_CV_Functions::post_insert( array( 'ID' => $post_id, 'title' => sprintf( '%s [ID: %s]', $title, $view_id ) ) );
 			}
 
-			/**
-			 * redirect to edit page
-			 */
 			$edit_link = PT_CV_Functions::view_link( $view_id );
-			wp_redirect( $edit_link );
+			?>
+			<script type="text/javascript">
+				<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in esc_url() ?>
+				window.location = '<?php echo str_replace( '&#038;', '&', esc_url( $edit_link ) ); ?>';
+			</script>
+			<?php
 			exit;
 		}
 
@@ -1027,44 +1158,61 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * @param array  $atts    Array of setting parameters for shortcode
 		 * @param string $content Content of shortcode
 		 */
-		static function view_output( $atts, $content = '' ) {
-			$atts = shortcode_atts(
-				apply_filters(
-					PT_CV_PREFIX_ . 'shortcode_params',
-					array(
-						'id' => 0,
-					)
-				),
-				$atts
-			);
+		static function view_output( $atts ) {
+			$atts	 = shortcode_atts( apply_filters( PT_CV_PREFIX_ . 'shortcode_params', array( 'id' => 0 ) ), $atts );
+			$id		 = cv_sanitize_vid( $atts[ 'id' ] );
+			if ( $id && !self::duplicated_process( $id, $atts ) ) {
+				# Backup the global post
+				if ( isset( $GLOBALS[ 'post' ] ) ) {
+					$GLOBALS[ 'cv_gpost_bak' ] = $GLOBALS[ 'post' ];
+				}
 
-			global $pt_cv_shortcode_params;
-			$pt_cv_shortcode_params = $atts;
+				$result = apply_filters( PT_CV_PREFIX_ . 'view_shortcode_output', null, $atts );
+				if ( empty( $result ) ) {
+					$settings	 = PT_CV_Functions::view_get_settings( $id );
+					if ( is_array( $settings ) ) { unset( $settings[ PT_CV_PREFIX . 'rebuild' ] ); }
+					$view_html	 = PT_CV_Functions::view_process_settings( $id, $settings, null, $atts );
+					$result		 = PT_CV_Functions::view_final_output( $view_html );
+					do_action( PT_CV_PREFIX_ . 'flushed_output', $result );
+				}
 
-			// View meta id
-			$id = esc_sql( $atts['id'] );
+				# Restore the global post
+				if ( isset( $GLOBALS[ 'cv_gpost_bak' ] ) ) {
+					$GLOBALS[ 'post' ] = $GLOBALS[ 'cv_gpost_bak' ];
+					unset( $GLOBALS[ 'cv_gpost_bak' ] );
+				}
 
-			// Get View settings
-			$settings = PT_CV_Functions::view_get_settings( $id );
+				return $result;
+			}
+		}
 
-			// Show View output
-			return balanceTags( PT_CV_Functions::view_process_settings( $id, $settings ) );
+		/**
+		 * Final output of View: HTML & Assets
+		 *
+		 * @param string $html
+		 */
+		static function view_final_output( $html ) {
+			ob_start();
+			PT_CV_Html::assets_of_view_types();
+			$view_assets = ob_get_clean();
+
+			$class = apply_filters( PT_CV_PREFIX_ . 'wrapper_class', PT_CV_PREFIX . 'wrapper' );
+			return sprintf( '<div class="%s">%s</div>', $class, $html ) . $view_assets;
 		}
 
 		/**
 		 * Generate link to View page: Add view/ Edit view
 		 *
 		 * @param string $view_id The view id
-		 * @param array $action   Custom parameters
+		 * @param array  $action  Custom parameters
 		 *
 		 * @return string
 		 */
 		public static function view_link( $view_id, $action = array() ) {
-
 			$edit_link = admin_url( 'admin.php?page=' . PT_CV_DOMAIN . '-add' );
-			if ( ! empty( $view_id ) ) {
-				$query_args = array( 'id' => $view_id ) + $action;
-				$edit_link = add_query_arg( $query_args, $edit_link );
+			if ( !empty( $view_id ) ) {
+				$query_args	 = apply_filters( PT_CV_PREFIX_ . 'view_link_args', array( 'id' => $view_id ) + $action );
+				$edit_link	 = add_query_arg( $query_args, $edit_link );
 			}
 
 			return $edit_link;
@@ -1074,20 +1222,41 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * Callback function for ajax Preview action 'preview_request'
 		 */
 		static function ajax_callback_preview_request() {
-
 			// Validate request
 			check_ajax_referer( PT_CV_PREFIX_ . 'ajax_nonce', 'ajax_nonce' );
 
-			do_action( PT_CV_PREFIX_ . 'preview_header' );
+			// Prevent unauthorized access
+			$required_role = current_user_can( 'administrator' ) || current_user_can( PT_CV_Functions::get_option_value( 'access_role', 'administrator' ) );
+			if ( !$required_role ) {
+				wp_send_json_error( 'No permission' );
+			}
 
-			// Request handle
-			$settings = array();
-			parse_str( $_POST['data'], $settings );
+			if ( !empty( $_POST[ 'data' ] ) ) {
+				define( 'PT_CV_DOING_PREVIEW', true );
+				do_action( PT_CV_PREFIX_ . 'preview_header' );
 
-			// Show View output
-			echo balanceTags( PT_CV_Functions::view_process_settings( null, $settings ) );
+				$settings = array();
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- $settings is sanitized later, before it's used.
+				parse_str( $_POST[ 'data' ], $settings );
 
-			do_action( PT_CV_PREFIX_ . 'preview_footer' );
+
+				$view_id = cv_sanitize_vid( PT_CV_Functions::url_extract_param( 'id' ) );
+				if ( empty( $view_id ) ) {
+					$view_id = PT_CV_Functions::string_random();
+				}
+
+				$settings = apply_filters( PT_CV_PREFIX_ . 'preview_settings', $settings, $view_id );
+
+				// Prevent this value from being used in preview
+				if ( is_array( $settings ) ) { unset( $settings[ PT_CV_PREFIX . 'rebuild' ] ); }
+
+				// Show output
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaped in view_process_settings
+				echo PT_CV_Functions::view_process_settings( $view_id, $settings );
+
+				do_action( PT_CV_PREFIX_ . 'preview_footer' );
+			}
+
 			// Must exit
 			die;
 		}
@@ -1096,47 +1265,409 @@ if ( ! class_exists( 'PT_CV_Functions' ) ) {
 		 * Callback function for ajax Pagination action 'pagination_request'
 		 */
 		static function ajax_callback_pagination_request() {
-
 			// Validate request
-			check_ajax_referer( PT_CV_PREFIX_ . 'ajax_nonce', 'ajax_nonce' );
+			#check_ajax_referer( PT_CV_PREFIX_ . 'ajax_nonce', 'ajax_nonce' ); //disabled since 1.7.9 due to output -1 when use cache plugin, or nonce expired
 
-			// Session id
-			$session_id = empty( $_POST['sid'] ) ? '' : esc_sql( $_POST['sid'] );
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- We simply check if parameter is missing to return early
+			if ( !isset( $_POST[ 'sid' ] ) )
+				return 'Empty View ID';
 
-			// Get saved $settings
-			$settings = get_transient( PT_CV_PREFIX . 'view-settings-' . $session_id );
+			define( 'PT_CV_DOING_PAGINATION', true );
 
-			// Pagination settings
-			$pargs = array( 'session_id' => $session_id, 'page' => (int) esc_sql( $_POST['page'] ) );
-
-			// Language
-			$language = empty( $_POST['lang'] ) ? '' : esc_sql( $_POST['lang'] );
-			// WPML
-			global $sitepress;
-			if ( $sitepress && $language ) {
-				$sitepress->switch_lang( $language, true );
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- sanitized in cv_sanitize_vid
+			$view_id	 = cv_sanitize_vid( $_POST[ 'sid' ] );
+			$settings	 = cv_comp_pagination_settings( 'get', NULL );
+			if ( !$settings ) {
+				$settings = PT_CV_Functions::view_get_settings( $view_id );
 			}
 
-			// Show View output
-			echo balanceTags( PT_CV_Functions::view_process_settings( '', $settings, $pargs ) );
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Switch language
+			$language = empty( $_POST[ 'lang' ] ) ? '' : sanitize_text_field( wp_unslash( $_POST[ 'lang' ] ) );
+			self::switch_language( $language );
+
+			// Show output
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotValidated  -- Output escaped in view_process_settings
+			echo PT_CV_Functions::view_process_settings( $view_id, $settings, array( 'page' => absint( $_POST[ 'page' ] ) ) );
 
 			// Must exit
 			die;
 		}
 
 		/**
-		 * Show promotion text in View page
+		 * Pagination output
+		 *
+		 * @param int $total_pages   Total pages
+		 * @param int $current_page  Current page number
 		 */
-		static function util_show_promo_view() {
-			$pro_installed = get_option( 'pt_cv_version_pro' );
-			if ( ! $pro_installed ) {
-				?>
-				<div class="pull-right" style="margin-top: -54px;">
-					<a class="btn btn-success" target="_blank" href="http://www.contentviewspro.com/pricing/?utm_source=client&utm_medium=view">&#187; Get Pro version</a>
-					or <a class="btn btn-info" target="_blank" href="http://sample.contentviewspro.com/?utm_source=client&utm_medium=view">Check demo site</a>
-				</div>
-				<?php
+		static function pagination_links( $total_pages, $current_page = 1 ) {
+			if ( $total_pages == 1 )
+				return '';
+
+			$links = PT_CV_Functions::get_pagination_links( $current_page, $total_pages, 'array' );
+
+			// Generate the links
+			$html = '';
+			foreach ( $links as $link ) {
+				$class	 = strpos( $link, 'current' ) !== false ? 'class="active"' : '';
+				$link	 = preg_replace( '/<span[^>]*>/', '<a href="#">', $link );
+				$link	 = str_replace( '</span>', '</a>', $link );
+				$link	 = str_replace( array( 'page-numbers', 'prev', 'next' ), '', $link );
+				$html .= "<li $class>" . $link . "</li>\n\t";
 			}
+
+			return $html;
+		}
+
+		/** Remove pagination parameters from URL
+		 * @param string $link
+		 * @return string
+		 */
+		static function remove_pagination_params( $link ) {
+			$params = apply_filters( PT_CV_PREFIX_ . 'pagination_params_removed', array( 'vpage', 'page' ) );
+			return remove_query_arg( $params, $link );
+		}
+
+		/** Get general page number from an URL
+		 * @return int
+		 */
+		static function get_pagination_number() {
+			$paged = null;
+
+			// Get old params
+			foreach ( array( 'vpage', '_page' ) as $op ) {
+				//phpcs:ignore WordPress.Security.NonceVerification.Recommended -- We are not processing form information.
+				if ( !empty( $_GET[ $op ] ) ) { $paged = absint( $_GET[ $op ] ); }
+			}
+
+			// Get WP parameter
+			if ( !$paged ) {
+				if ( get_query_var( 'paged' ) ) {
+					$paged = get_query_var( 'paged' );
+				} elseif ( get_query_var( 'page' ) ) {
+					$paged = get_query_var( 'page' );
+				}
+			}
+
+			return $paged;
+		}
+
+		/** Get current page number of a View
+		 *
+		 * @param array $pargs Pagination settings of the View
+		 * @return int
+		 */
+		static function get_current_page( $pargs ) {
+			$paged = 1;
+
+			if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'enable-pagination' ) ) {
+				if ( !empty( $pargs[ 'page' ] ) ) {
+					$paged = absint( $pargs[ 'page' ] );
+				}
+				$pagenum = self::get_pagination_number();
+				if ( !empty( $pagenum ) ) {
+					$paged = absint( $pagenum );
+				}
+			}
+
+			return apply_filters( PT_CV_PREFIX_ . 'set_current_page', $paged );
+		}
+
+		/**
+		 * Check if using pagination: Non-ajax or First page (of Ajax pagination)
+		 *
+		 * @param array $dargs
+		 * @param int $current_page
+		 * @return bool
+		 */
+		static function nonajax_or_firstpage( $dargs, $current_page ) {
+			if ( !PT_CV_Functions::setting_value( PT_CV_PREFIX . 'enable-pagination' ) ) {
+				return false;
+			}
+
+			if ( $dargs[ 'pagination-settings' ][ 'type' ] === 'normal' ) {
+				return true;
+			} else if ( !(defined( 'DOING_AJAX' ) && DOING_AJAX && !empty( $_POST[ 'action' ] ) && $_POST[ 'action' ] == 'pagination_request') ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- We simply compare to a set value to return bool
+                // Not requested by Ajax => show pagination
+                return true;
+			} else {
+				return false;
+			}
+		}
+
+		/** Get list of pagination links
+		 * @since 2.3.0
+		 *
+		 * @param int $current_page
+		 * @param int $total_pages
+		 * @param string $type
+		 * @return string/array
+		 */
+		static function get_pagination_links( $current_page = 1, $total_pages = 2, $type = 'array' ) {
+			// Custom filters
+			$pages_to_show	 = apply_filters( PT_CV_PREFIX_ . 'pages_to_show', 4 );
+			$labels			 = apply_filters( PT_CV_PREFIX_ . 'pagination_label', array(
+				'prev'	 => '&lsaquo;',
+				'next'	 => '&rsaquo;',
+			) );
+
+			// Call WP functions
+			global $wp_filter;
+			$filters_bak = $wp_filter;
+
+			remove_all_filters( 'paginate_links' );
+			if ( !cv_is_active_plugin( 'polylang' ) ) {
+				remove_all_filters( 'get_pagenum_link' );
+			}
+			add_filter( 'paginate_links', array( __CLASS__, 'remove_pagination_params' ) );
+
+			$params = array(
+				'format'	 => apply_filters( PT_CV_PREFIX_ . 'pagination_link_format', '?_page=%#%' ),
+				'current'	 => $current_page,
+				'total'		 => $total_pages,
+				'type'		 => $type,
+				'prev_text'	 => $labels[ 'prev' ],
+				'next_text'	 => $labels[ 'next' ],
+				'mid_size'	 => $pages_to_show ? absint( $pages_to_show ) / 2 : 2,
+			);
+
+			$links = paginate_links( $params );
+
+			$wp_filter = $filters_bak;
+
+			return $links;
+		}
+
+		/** Get the link for a page number
+		 * @param int $page_num The page number
+		 * @since 2.3.0
+		 */
+		static function get_pagination_url( $page_num = 0 ) {
+			$links = self::get_pagination_links( 2, 3, 'list' );
+
+			$matches = array();
+			preg_match_all( '/href=["\']([^"\']+)["\']/', $links, $matches );
+
+			if ( !isset( $matches[ 1 ] ) ) {
+				return null;
+			} else {
+				$pattern = '@([/?&](page|paged|_page)[/=])([0-9]+)@i';
+				$page1	 = html_entity_decode( $matches[ 1 ][ 0 ] );
+				$pagen	 = html_entity_decode( $matches[ 1 ][ 3 ] );
+
+				if ( !empty( $page_num ) ) {
+					return esc_url_raw( preg_replace( $pattern, '${1}' . absint( $page_num ), $pagen ) );
+				} else {
+					return array(
+						'page_1' => esc_url_raw( $page1 ),
+						'page_n' => esc_url_raw( preg_replace( $pattern, '${1}' . '_CVNUMBER_', $pagen ) ),
+					);
+				}
+			}
+		}
+
+		/**
+		 * Extract param's value from URL
+		 *
+		 * @param string $pname Name of parameter
+		 * @return string
+		 */
+		static function url_extract_param( $pname, $default = null ) {
+			$query	 = array();
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- will be parsed afterwards
+			$url	 = isset( $_SERVER[ 'REQUEST_URI' ] ) ? wp_unslash( $_SERVER[ 'REQUEST_URI' ] ) : '';
+			if ( strpos( $url, 'admin-ajax.php' ) !== false ) {
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- will be parsed afterwards
+				$url = isset( $_SERVER[ 'HTTP_REFERER' ] ) ? wp_unslash( $_SERVER[ 'HTTP_REFERER' ] ) : '';
+			}
+
+			$parts = wp_parse_url( $url );
+			if ( isset( $parts[ 'query' ] ) ) {
+				parse_str( $parts[ 'query' ], $query );
+
+				return !empty( $query[ $pname ] ) ? $query[ $pname ] : $default;
+			}
+
+			return $default;
+		}
+
+		/**
+		 * Set global variable
+		 *
+		 * @global array $pt_cv_glb
+		 * @global string $pt_cv_id
+		 * @param type $variable
+		 * @param type $value
+		 */
+		static function set_global_variable( $variable, $value ) {
+			global $pt_cv_glb, $pt_cv_id;
+			$pt_cv_glb[ $pt_cv_id ][ $variable ] = $value;
+		}
+
+		/**
+		 * Get global variable
+		 *
+		 * @global array $pt_cv_glb
+		 * @global string $pt_cv_id
+		 * @param string $variable
+		 * @return mixed
+		 */
+		static function get_global_variable( $variable, $unset = false ) {
+			global $pt_cv_glb, $pt_cv_id;
+			if ( !$pt_cv_glb || !$pt_cv_id )
+				return null;
+
+			$value = isset( $pt_cv_glb[ $pt_cv_id ][ $variable ] ) ? $pt_cv_glb[ $pt_cv_id ][ $variable ] : null;
+
+			// Unset after get
+			if ( $unset && $value ) {
+				unset( $pt_cv_glb[ $pt_cv_id ][ $variable ] );
+			}
+
+			return $value;
+		}
+
+		/**
+		 * Output debug message (if debug is enable) / nice message (otherwise)
+		 * @param string $log		Raw log for debugging
+		 * @param string $message	Nice message for user
+		 */
+		static function debug_output( $log, $message = '' ) {
+			return defined( 'PT_CV_DEBUG' ) ? ( PT_CV_DEBUG ? $log : $message ) : $message;
+		}
+
+		// Reset WP query
+		static function reset_query() {
+			if ( apply_filters( PT_CV_PREFIX_ . 'reset_query', true ) ) {
+				wp_reset_postdata();
+			}
+		}
+
+		/**
+		 * Check duplicated View
+		 * @return bool
+		 */
+		static function duplicated_process( $view_id, $sc_params ) {
+			$duplicated = false;
+
+			if ( apply_filters( PT_CV_PREFIX_ . 'check_duplicate', 0, $view_id, $sc_params ) ) {
+				global $pt_cv_views;
+
+				$vid = $view_id . '-' . md5( serialize( $sc_params ) );
+				if ( !empty( $pt_cv_views[ $vid ] ) ) {
+					$duplicated = true;
+				} else {
+					$pt_cv_views[ $vid ] = 1;
+				}
+			}
+
+			return $duplicated;
+		}
+
+		/**
+		 * Disable View shortcode in posts of current View
+		 * @since 1.7.6
+		 *
+		 * @global array $shortcode_tags
+		 * @global array $shortcode_tags_backup
+		 * @param string $action
+		 */
+		static function disable_view_shortcode( $action = 'disable' ) {
+			if ( apply_filters( PT_CV_PREFIX_ . 'disable_child_shortcode', true ) ) {
+				global $shortcode_tags, $shortcode_tags_backup;
+
+				if ( $action == 'disable' ) {
+					$shortcode_tags_backup		 = $shortcode_tags;
+					$shortcode_tags[ 'pt_view' ] = '__return_false';
+				} else {
+					$shortcode_tags = $shortcode_tags_backup;
+				}
+			}
+		}
+
+		static function is_view( $arr = null ) {
+			// is 0 (not saved view), string (saved view), null (block)
+			$view_id = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'view-id', $arr );
+			return ($view_id === null) ? false : true;
+		}
+
+		/* Get taxonomies of selected post type
+		 * @since 4.0
+		 */
+		static function get_taxonomies_by_post_type( $data ) {
+			$post_types = $data[ 'postType' ];
+			if ( $post_types === 'any' ) {
+				$post_types = $data[ 'multipostType' ];
+			}
+
+			// Ensure to get all post types, for both Elementor widget & Block
+			// Elementor: cvElementor available in both widget/preview/frontend
+			// Block: cvBlock available in editor only
+			$arr			 = PT_CV_Values::post_types_vs_taxonomies( true );
+			$matched_taxo	 = [];
+			foreach ( (array) $post_types as $post_type ) {
+				if ( is_array( $arr[ $post_type ] ) ) {
+					$matched_taxo = array_merge( $matched_taxo, $arr[ $post_type ] );
+				}
+			}
+
+			return $matched_taxo;
+		}
+
+		static function has_pro() {
+			return class_exists( 'PT_Content_Views_Pro' ) || get_option( 'pt_cv_version_pro' );
+		}
+
+		/**
+		 * Prevent users without permission from previewing non-public posts.
+		 * @since 4.5.1
+		 * @return array Allowed statuses
+		 */
+		static function refine_status( $settings ) {
+			// Selected post statuses.
+			$selected_statuses = (array) $settings[ PT_CV_PREFIX . 'post_status' ];
+
+			// Only check capabilities if needed.
+			// Prevent Contributors/Authors from seeing unpublished posts of others, but also prevent seeing their own unpublished posts
+			$edit_statuses	 = array( 'draft', 'pending', 'future', 'auto-draft', 'inherit', 'trash' );
+			$need_edit		 = (bool) array_intersect( $edit_statuses, $selected_statuses );
+			$can_edit		 = $need_edit ? current_user_can( 'edit_others_posts' ) : true;
+
+			// Pull all registered statuses
+			$registered_statuses = get_post_stati( array(), 'objects' );
+
+			// Validate selected statuses.
+			$allowed_statuses = array();
+
+			foreach ( $selected_statuses as $status ) {
+
+				// Unrecognized status is refused
+				if ( !isset( $registered_statuses[ $status ] ) ) {
+					continue;
+				}
+
+				$allow		 = false;
+				$status_obj	 = $registered_statuses[ $status ];
+
+				if ( 'publish' === $status ) {
+					$allow = true;
+				} elseif ( 'private' === $status || !empty( $status_obj->private ) ) {
+					$allow = current_user_can( 'read_private_posts' );
+				} elseif ( in_array( $status, $edit_statuses ) ) {
+					$allow = $can_edit;
+				} elseif ( !empty( $status_obj->public ) ) {
+					$allow = true;
+				} else {
+					// non-public custom statuses
+					$allow = current_user_can( 'edit_others_posts' );
+				}
+
+				if ( $allow ) {
+					$allowed_statuses[] = $status;
+				}
+			}
+
+			$result = !empty( $allowed_statuses ) ? $allowed_statuses : array( 'publish' );
+			return apply_filters( PT_CV_PREFIX_ . 'allowed_post_statuses', $result, $selected_statuses );
 		}
 
 	}

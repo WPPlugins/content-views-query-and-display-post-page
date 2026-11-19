@@ -3,13 +3,16 @@
  * HTML output, class, id generating
  *
  * @package   PT_Content_Views
- * @author    PT Guy <palaceofthemes@gmail.com>
+ * @author    PT Guy <http://www.contentviewspro.com/>
  * @license   GPL-2.0+
  * @link      http://www.contentviewspro.com/
  * @copyright 2014 PT Guy
  */
+if ( !defined( 'ABSPATH' ) ) {
+	exit;
+}
 
-if ( ! class_exists( 'PT_CV_Html' ) ) {
+if ( !class_exists( 'PT_CV_Html' ) ) {
 
 	/**
 	 * @name PT_CV_Html
@@ -18,9 +21,9 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 	class PT_CV_Html {
 
 		// Store directory of selected view_types
-		static $view_type_dir = array();
+		static $view_type_dir	 = array();
 		// Store all selected styles
-		static $style = array();
+		static $style			 = array();
 
 		/**
 		 * return class for Panel (Group of) group of params
@@ -40,15 +43,6 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 */
 		static function html_panel_group_id( $id ) {
 			return 'panel-group-' . $id;
-		}
-
-		/**
-		 * Return class for no animation elements
-		 *
-		 * @return string
-		 */
-		static function html_no_animation_class() {
-			return PT_CV_PREFIX . 'no-animation';
 		}
 
 		/**
@@ -86,16 +80,18 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 			?>
 			<div class="panel panel-primary pt-accordion">
 				<div class="panel-heading">
-					<h4 class="panel-title" title="<?php _e( 'Click to toggle', PT_CV_DOMAIN ); ?>">
-						<a class="pt-accordion-a" data-parent="#<?php echo esc_attr( $parent_id ); ?>" href="#<?php echo esc_attr( $id ); ?>">
-							<?php echo balanceTags( $heading ); ?>
+					<h4 class="panel-title">
+						<a class="pt-accordion-a" data-parent="#<?php echo esc_attr( $parent_id ); ?>" data-target="#<?php echo esc_attr( $id ); ?>">
+							<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaped before. ?>
+							<?php echo $heading; ?>
 						</a>
 					</h4>
 					<span class="pull-right clickable"><i class="glyphicon glyphicon-minus"></i></span>
 				</div>
 				<div id="<?php echo esc_attr( $id ); ?>" class="panel-body <?php echo esc_attr( $class ); ?>">
 					<div class="panel-body">
-						<?php echo balanceTags( $content ); ?>
+						<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaped before. ?>
+						<?php echo $content; ?>
 					</div>
 				</div>
 			</div>
@@ -109,9 +105,10 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		static function html_preview_box() {
 			ob_start();
 			?>
-			<div class="panel panel-default collapse" id="<?php echo esc_attr( PT_CV_PREFIX ); ?>preview-box"></div>
+			<div class="panel panel-default collapse <?php echo esc_attr( PT_CV_PREFIX ); ?>wrapper" id="<?php echo esc_attr( PT_CV_PREFIX ); ?>preview-box"></div>
 			<div class="text-center hidden" style="position: absolute; left: 50%; top: 160px;">
-				<?php echo balanceTags( self::html_loading_img() ); ?>
+				<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaped before. ?>
+				<?php echo self::html_loading_img(); ?>
 			</div>
 			<?php
 			return ob_get_clean();
@@ -124,10 +121,13 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 *
 		 * @return type
 		 */
-		static function html_loading_img( $dimension = 16, $class = '' ) {
-			$img = sprintf( '<img width="%1$s" height="%1$s" class="%2$s" alt="%3$s" src="%4$s" /><div class="clear %5$s"></div>', esc_attr( $dimension ), esc_attr( $class ), __( 'loading', PT_CV_DOMAIN ), 'data:image/gif;base64,R0lGODlhEAAQAPIAAP///wAAAMLCwkJCQgAAAGJiYoKCgpKSkiH/C05FVFNDQVBFMi4wAwEAAAAh/hpDcmVhdGVkIHdpdGggYWpheGxvYWQuaW5mbwAh+QQJCgAAACwAAAAAEAAQAAADMwi63P4wyklrE2MIOggZnAdOmGYJRbExwroUmcG2LmDEwnHQLVsYOd2mBzkYDAdKa+dIAAAh+QQJCgAAACwAAAAAEAAQAAADNAi63P5OjCEgG4QMu7DmikRxQlFUYDEZIGBMRVsaqHwctXXf7WEYB4Ag1xjihkMZsiUkKhIAIfkECQoAAAAsAAAAABAAEAAAAzYIujIjK8pByJDMlFYvBoVjHA70GU7xSUJhmKtwHPAKzLO9HMaoKwJZ7Rf8AYPDDzKpZBqfvwQAIfkECQoAAAAsAAAAABAAEAAAAzMIumIlK8oyhpHsnFZfhYumCYUhDAQxRIdhHBGqRoKw0R8DYlJd8z0fMDgsGo/IpHI5TAAAIfkECQoAAAAsAAAAABAAEAAAAzIIunInK0rnZBTwGPNMgQwmdsNgXGJUlIWEuR5oWUIpz8pAEAMe6TwfwyYsGo/IpFKSAAAh+QQJCgAAACwAAAAAEAAQAAADMwi6IMKQORfjdOe82p4wGccc4CEuQradylesojEMBgsUc2G7sDX3lQGBMLAJibufbSlKAAAh+QQJCgAAACwAAAAAEAAQAAADMgi63P7wCRHZnFVdmgHu2nFwlWCI3WGc3TSWhUFGxTAUkGCbtgENBMJAEJsxgMLWzpEAACH5BAkKAAAALAAAAAAQABAAAAMyCLrc/jDKSatlQtScKdceCAjDII7HcQ4EMTCpyrCuUBjCYRgHVtqlAiB1YhiCnlsRkAAAOwAAAAAAAAAAAA==', PT_CV_PREFIX . 'clear-pagination' );
-
+		static function html_loading_img( $dimension = 15, $class = '' ) {
+			$img = sprintf( '<img width="%1$s" height="%1$s" class="%2$s" alt="%3$s" src="%4$s" /><div class="clear %5$s"></div>', esc_attr( $dimension ), esc_attr( $class ), __( 'Loading...', 'content-views-query-and-display-post-page' ), self::loading_img_src(), PT_CV_PREFIX . 'clear-pagination' );
 			return apply_filters( PT_CV_PREFIX_ . 'loading_image', $img );
+		}
+
+		static function loading_img_src() {
+			return apply_filters( PT_CV_PREFIX_ . 'loading_image_url', 'data:image/gif;base64,R0lGODlhDwAPALMPAMrKygwMDJOTkz09PZWVla+vr3p6euTk5M7OzuXl5TMzMwAAAJmZmWZmZszMzP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQFCgAPACwAAAAADwAPAAAEQvDJaZaZOIcV8iQK8VRX4iTYoAwZ4iCYoAjZ4RxejhVNoT+mRGP4cyF4Pp0N98sBGIBMEMOotl6YZ3S61Bmbkm4mAgAh+QQFCgAPACwAAAAADQANAAAENPDJSRSZeA418itN8QiK8BiLITVsFiyBBIoYqnoewAD4xPw9iY4XLGYSjkQR4UAUD45DLwIAIfkEBQoADwAsAAAAAA8ACQAABC/wyVlamTi3nSdgwFNdhEJgTJoNyoB9ISYoQmdjiZPcj7EYCAeCF1gEDo4Dz2eIAAAh+QQFCgAPACwCAAAADQANAAAEM/DJBxiYeLKdX3IJZT1FU0iIg2RNKx3OkZVnZ98ToRD4MyiDnkAh6BkNC0MvsAj0kMpHBAAh+QQFCgAPACwGAAAACQAPAAAEMDC59KpFDll73HkAA2wVY5KgiK5b0RRoI6MuzG6EQqCDMlSGheEhUAgqgUUAFRySIgAh+QQFCgAPACwCAAIADQANAAAEM/DJKZNLND/kkKaHc3xk+QAMYDKsiaqmZCxGVjSFFCxB1vwy2oOgIDxuucxAMTAJFAJNBAAh+QQFCgAPACwAAAYADwAJAAAEMNAs86q1yaWwwv2Ig0jUZx3OYa4XoRAfwADXoAwfo1+CIjyFRuEho60aSNYlOPxEAAAh+QQFCgAPACwAAAIADQANAAAENPA9s4y8+IUVcqaWJ4qEQozSoAzoIyhCK2NFU2SJk0hNnyEOhKR2AzAAj4Pj4GE4W0bkJQIAOw==' );
 		}
 
 		/**
@@ -147,6 +147,7 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		/**
 		 * Html output for a link, but style as button
 		 *
+		 * @deprecated since version 2.0
 		 * @param string $link  Value for href attribute of link
 		 * @param string $style Bootstrap type of button
 		 * @param string $text  Text of button
@@ -166,45 +167,61 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 * @param object $post      The post object
 		 * @param string $style     The style of view type (main, style2...)
 		 */
-		static function view_type_output( $view_type, $post, $style = 'main' ) {
-			global $dargs;
+		static function view_type_output( $view_type, $post, $post_idx = 0, $style = 'main' ) {
+			$dargs	 = PT_CV_Functions::get_global_variable( 'dargs' );
 			$content = NULL;
 
 			if ( empty( $view_type ) ) {
 				return $content;
 			}
 
+			// Sanitize view_type
+			$view_type = preg_replace( '/[^a-z0-9_\-]/', '', $view_type );
+
 			// Get view type directory
-			$view_type_dir = apply_filters( PT_CV_PREFIX_ . 'view_type_dir', PT_CV_VIEW_TYPE_OUTPUT, $view_type ) . $view_type;
+			$view_type_dir	 = apply_filters( PT_CV_PREFIX_ . 'view_type_dir', PT_CV_VIEW_TYPE_OUTPUT, $view_type ) . $view_type;
+			// Compatible code for other Pro versions
+			$view_type_dir	 = apply_filters( PT_CV_PREFIX_ . 'view_type_dir_special', $view_type_dir, $view_type );
+			if ( strpos( $view_type_dir, $view_type . $view_type ) !== false ) {
+				$view_type_dir = str_replace( $view_type . $view_type, $view_type, $view_type_dir );
+			}
 
 			// Get asset directory
 			$view_type_assets_dir = apply_filters( PT_CV_PREFIX_ . 'view_type_asset', $view_type_dir, $view_type );
 
 			if ( is_dir( $view_type_dir ) ) {
 				// Store view type & asset information
-				self::$view_type_dir[] = $view_type_assets_dir;
-				self::$style[]         = $style;
+				self::$view_type_dir[]	 = $view_type_assets_dir;
+				self::$style[]			 = $style;
 
 				// Generate HTML output of all content fields
 				$fields_html = array();
-				foreach ( $dargs['fields'] as $field_name ) {
+				$other_dargs = apply_filters( PT_CV_PREFIX_ . 'dargs_others', $dargs, $post_idx );
+				foreach ( (array) $other_dargs[ 'fields' ] as $field_name ) {
 					// Get settings of fields
-					$fargs = isset( $dargs['field-settings'] ) ? $dargs['field-settings'] : array();
+					$fargs = isset( $other_dargs[ 'field-settings' ] ) ? $other_dargs[ 'field-settings' ] : array();
 
-					$fargs['layout-format'] = $dargs['layout-format'];
+					$fargs[ 'layout-format' ] = $other_dargs[ 'layout-format' ];
 
 					// Get HTML output of field
-					$fields_html[$field_name] = self::field_item_html( $field_name, $post, $fargs );
+					$item_html = self::field_item_html( $field_name, $post, $fargs );
+					if ( $item_html ) {
+						$fields_html[ $field_name ] = $item_html;
+					}
 				}
 
-				// Get HTML content of view type, with specific style
-				$file_path = $view_type_dir . '/' . 'html' . '/' . $style . '.' . 'php';
-
-				if ( file_exists( $file_path ) ) {
-					ob_start();
-					// Include, not include_once
-					include $file_path;
-					$content = ob_get_clean();
+				$fields_html = apply_filters( PT_CV_PREFIX_ . 'fields_html', $fields_html, $post );
+				$content	 = apply_filters( PT_CV_PREFIX_ . 'view_type_custom_output', $content, $fields_html, $post );
+				if ( !$content ) {
+					// Get HTML content of view type, with specific style
+					$file_path = apply_filters( PT_CV_PREFIX_ . 'view_type_file', $view_type_dir . '/' . 'html' . '/' . $style . '.' . 'php' );
+					
+					if ( file_exists( $file_path ) ) {
+						ob_start();
+						// Include, not include_once
+						include $file_path;
+						$content = ob_get_clean();
+					}
 				}
 			}
 
@@ -221,28 +238,32 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 * @return string Full HTML output of a item
 		 */
 		static function content_item_wrap( $html_item, $class = '', $post_id = 0 ) {
-			global $dargs;
-
 			if ( empty( $html_item ) ) {
 				return '';
 			}
 
-			if ( is_array( $dargs ) ) {
-				// If only show Title
-				if ( isset( $dargs['fields'] ) && count( (array) $dargs['fields'] ) == 1 && $dargs['fields'][0] === 'title' ) {
-					$class .= ' ' . PT_CV_PREFIX . 'only-title';
-				}
-			}
-
-			// Get wrapper class of a item
-			$layout     = $dargs['layout-format'];
-			$item_class = apply_filters( PT_CV_PREFIX_ . 'content_item_class', array( $class, PT_CV_PREFIX . 'content-item', PT_CV_PREFIX . $layout ) );
-
+			$classes	 = array( $class );
+			$classes[]	 = PT_CV_PREFIX . 'content-item';
+			$classes[]	 = PT_CV_PREFIX . PT_CV_Functions::setting_value( PT_CV_PREFIX . 'layout-format' );
+			$item_class	 = apply_filters( PT_CV_PREFIX_ . 'content_item_class', $classes, $post_id );
 			$item_filter = apply_filters( PT_CV_PREFIX_ . 'content_item_filter_value', '', $post_id );
 
-			$result = sprintf( '<div class="%s" %s>%s</div>', esc_attr( implode( ' ', $item_class ) ), $item_filter, balanceTags( $html_item ) );
+			ob_start();
+			do_action( PT_CV_PREFIX_ . 'item_extra_html', $post_id );
+			$html_item .= ob_get_clean();
 
-			return $result;
+			$result = sprintf( '<div class="%s" %s>%s</div>', esc_attr( implode( ' ', $item_class ) ), cv_sanitize_html_data( $item_filter ), $html_item );
+			return apply_filters( PT_CV_PREFIX_ . 'item_final_html', $result, $post_id );
+		}
+
+		static function no_post_found() {
+			// phpcs:ignore WordPress.WP.I18n.MissingArgDomain
+			return apply_filters( PT_CV_PREFIX_ . 'content_no_post_found_text', __( 'No posts found.' ) );
+		}
+
+		static function grid_item_wrap( $content_item ) {
+			$class = PT_CV_PREFIX . 'ifield';
+			return "<div class='$class'>$content_item</div>";
 		}
 
 		/**
@@ -256,43 +277,47 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 * @return string Full HTML output for Content View
 		 */
 		static function content_items_wrap( $content_items, $current_page, $post_per_page, $id ) {
-			global $dargs;
-
 			if ( empty( $content_items ) ) {
-				return '';
+				return PT_CV_Functions::debug_output( 'empty content_items', self::no_post_found() );
 			}
 
-			$content = array();
+			PT_CV_Functions::set_global_variable( 'content_items', $content_items );
+			$dargs			 = PT_CV_Functions::get_global_variable( 'dargs' );
+			$content		 = array();
+			$non_paging		 = !defined( 'PT_CV_DOING_PAGINATION' );
+			$before_output	 = $non_paging ? apply_filters( PT_CV_PREFIX_ . 'before_output_html', '' ) : '';
+			$view_type		 = $dargs[ 'view-type' ];
 
-			$view_type = $dargs['view-type'];
-
-			// Separate items by row, column
 			switch ( $view_type ) {
-
-				// Grid
 				case 'grid':
-
+					$content_items = array_map( array( __CLASS__, 'grid_item_wrap' ), $content_items );
 					PT_CV_Html_ViewType::grid_wrapper( $content_items, $content );
 
 					break;
 
-				// Collapsible List
 				case 'collapsible':
-
 					PT_CV_Html_ViewType::collapsible_wrapper( $content_items, $content );
 
 					break;
 
-				// Scrollable List
 				case 'scrollable':
-
 					PT_CV_Html_ViewType::scrollable_wrapper( $content_items, $content );
+
+					break;
+
+				case 'onebig':
+					PT_CV_Html_ViewType::onebig_wrapper( $content_items, $content );
+
+					break;
+
+				case 'overlaygrid':
+				case 'blockgrid':
+					PT_CV_Html_ViewType::overlaygrid_wrapper( $content_items, $content );
 
 					break;
 
 				default :
 					foreach ( $content_items as $post_id => $content_item ) {
-						// Wrap content of item
 						$content[] = PT_CV_Html::content_item_wrap( $content_item, '', $post_id );
 					}
 
@@ -301,156 +326,83 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 					break;
 			}
 
-			// Join content
-			$content_list = balanceTags( implode( "\n", $content ) );
+			$content_list = implode( "\n", $content );
 
-			// Custom attribute of a page
-			$page_attr_ = apply_filters( PT_CV_PREFIX_ . 'page_attr', '', $view_type, $content_items );
-			$page_attr  = strip_tags( $page_attr_ );
-
-			// Wrap items in 'page' wrapper
-			$wrap_in_page = apply_filters( PT_CV_PREFIX_ . 'wrap_in_page', true );
-			if ( $wrap_in_page ) {
-				// Wrap in page wrapper
-				$html = sprintf( '<div id="%s" class="%s" %s>%s</div>', esc_attr( PT_CV_PREFIX . 'page' . '-' . $current_page ), esc_attr( PT_CV_PREFIX . 'page' ), $page_attr, $content_list );
-				// Remove page attribute value
-				$page_attr = '';
+			if ( apply_filters( PT_CV_PREFIX_ . 'wrap_in_page', true ) ) {
+				$cols		 = sprintf( 'data-cvc="%s"', (int) $dargs[ 'number-columns' ] );
+				$page_attr	 = apply_filters( PT_CV_PREFIX_ . 'page_attr', $cols, $view_type, $content_items );
+				$html		 = sprintf( '<div data-id="%s" class="%s" %s>%s</div>', esc_attr( PT_CV_PREFIX . 'page' . '-' . $current_page ), esc_attr( apply_filters( PT_CV_PREFIX_ . 'page_class', PT_CV_PREFIX . 'page' ) ), cv_sanitize_html_data( $page_attr ), $content_list );
 			} else {
 				$html = $content_list;
 			}
 
-			// If is first page, wrap content in 'view' wrapper
-			if ( $current_page === 1 ) {
-				// Get wrapper class of a view
-				$view_class = apply_filters( PT_CV_PREFIX_ . 'view_class', array( PT_CV_PREFIX . 'view', PT_CV_PREFIX . $view_type ) );
+			// Wrap in View
+			if ( $non_paging ) {
+				$use_grid	 = PT_CV_Functions::get_global_variable( 'use_grid', true );
+				$view_class	 = apply_filters( PT_CV_PREFIX_ . 'view_class', array( PT_CV_PREFIX . 'view', PT_CV_PREFIX . $view_type, $use_grid ? PT_CV_PREFIX . 'colsys' : '', PT_CV_Functions::setting_value( PT_CV_PREFIX . 'lf-mobile-disable' ) ? PT_CV_PREFIX . 'nolf' : '' ) );
+				$view_id	 = PT_CV_PREFIX . 'view-' . $id;
+				$output		 = sprintf( '<div class="%s" id="%s">%s</div>', esc_attr( implode( ' ', array_filter( $view_class ) ) ), $view_id, $html );
 
-				// ID for the wrapper
-				$view_id = PT_CV_PREFIX . 'view-' . $id;
-
-				$output = sprintf( '<div class="%s" id="%s" %s>%s</div>', esc_attr( implode( ' ', array_filter( $view_class ) ) ), esc_attr( $view_id ), $page_attr, $html );
-
+				// Keep this action for CVP < 3.5
 				do_action( PT_CV_PREFIX_ . 'store_view_data', $view_id );
 			} else {
 				$output = $html;
 			}
 
-			$before_output = ( $current_page === 1 ) ? apply_filters( PT_CV_PREFIX_ . 'before_output_html', '' ) : '';
-
-			return balanceTags( $before_output ) . balanceTags( $output );
+			return apply_filters( PT_CV_PREFIX_ . 'view_all_output', $before_output . $output, $before_output, $output );
 		}
 
 		/**
 		 * HTML output of a field (thumbnail, title, content, meta fields...)
 		 *
-		 * @param string $field_name The name of field
+		 * @param string $field_name The field name
 		 * @param object $post       The post object
 		 * @param array  $fargs      The array of Field settings
 		 *
 		 * @return string
 		 */
 		static function field_item_html( $field_name, $post, $fargs ) {
-			global $dargs;
-
 			if ( empty( $field_name ) ) {
 				return '';
 			}
 
 			$html = '';
 
-			// Get other settings
-			$oargs = isset( $dargs['other-settings'] ) ? $dargs['other-settings'] : array();
-
 			switch ( $field_name ) {
 
-				// Thumbnail
 				case 'thumbnail':
-
-					if ( empty( $fargs['thumbnail'] ) ) {
-						break;
+					if ( !empty( $fargs[ 'thumbnail' ] ) ) {
+						$html = self::_field_thumbnail( $post, $fargs );
 					}
-
-					$html = self::_field_thumbnail( $post, $fargs );
 
 					break;
 
-				// Title
 				case 'title':
-
-					// Get title class
-					$title_class = apply_filters( PT_CV_PREFIX_ . 'field_title_class', PT_CV_PREFIX . 'title' );
-
-					// Get title tag
-					$tag = apply_filters( PT_CV_PREFIX_ . 'field_title_tag', 'h4' );
-
-					// Get post title
-					$title = get_the_title( $post );
-					if ( empty( $title ) ) {
-						$title = __( '(no title)', PT_CV_DOMAIN );
-					}
-
-					$html = sprintf(
-						'<%1$s class="%2$s">%3$s</%1$s>',
-						$tag, esc_attr( $title_class ), self::_field_href( $oargs, $post, $title )
-					);
+					$html = self::_field_title( $post, $fargs );
 
 					break;
 
-				// Content
 				case 'content':
-
-					if ( empty( $fargs['content'] ) ) {
-						break;
+					if ( !empty( $fargs[ 'content' ] ) ) {
+						$html = self::_field_content( $post, $fargs );
 					}
-
-					// Sets up global post data
-					setup_postdata( $post );
-
-					// Get content class
-					$content_class = apply_filters( PT_CV_PREFIX_ . 'field_content_class', PT_CV_PREFIX . 'content' );
-
-					// Get content tag (div/p/span...)
-					$tag = apply_filters( PT_CV_PREFIX_ . 'field_content_tag', 'div' );
-
-					// Get full content/exceprt
-					$content = '';
-					switch ( $fargs['content']['show'] ) {
-						case 'excerpt':
-							$length       = (int) $fargs['content']['length'];
-							$readmore     = '<br />' . PT_CV_Html::link_button( get_permalink(), 'success', __( 'Read More', PT_CV_DOMAIN ), PT_CV_PREFIX . 'readmore', 'btn-sm' );
-							$readmore_btn = ' ...' . apply_filters( PT_CV_PREFIX_ . 'field_content_readmore', $readmore, $fargs['content'], get_permalink() );
-							$content      = apply_filters( PT_CV_PREFIX_ . 'field_content_result', '', $fargs, $post );
-
-							if ( empty( $content ) ) {
-								$content = wp_trim_words( strip_shortcodes( get_the_content() ), $length, $readmore_btn );
-							}
-							// Force balance tags
-							$content = force_balance_tags( $content );
-
-							break;
-
-						case 'full':
-							ob_start();
-							the_content();
-							$content = ob_get_clean();
-
-							break;
-					}
-
-					$html = sprintf(
-						'<%1$s class="%2$s">%3$s</%1$s>',
-						$tag, esc_attr( $content_class ), balanceTags( $content )
-					);
 
 					break;
 
-				// Meta fields
-				case 'meta-fields':
+				case 'readmore':
+					$html = self::_field_readmore( $post, $fargs );
 
-					if ( empty( $fargs['meta-fields'] ) ) {
-						break;
+					break;
+
+				case 'meta-fields':
+					if ( !empty( $fargs[ 'meta-fields' ] ) ) {
+						$html = self::_field_meta( $post, $fargs[ 'meta-fields' ] );
 					}
 
-					$html = self::_field_meta( $post, $fargs['meta-fields'] );
+					break;
+
+				case 'taxoterm':
+					$html = self::_field_taxonomy( $post );
 
 					break;
 
@@ -459,93 +411,259 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 					break;
 			}
 
+			return apply_filters( PT_CV_PREFIX_ . 'item_' . $field_name, $html, $post );
+		}
+
+		/**
+		 * Get Title
+		 *
+		 * @return string
+		 */
+		static function _field_title( $post, $fargs ) {
+			$title_class = apply_filters( PT_CV_PREFIX_ . 'field_title_class', PT_CV_PREFIX . 'title' );
+			$tag		 = !empty( $fargs[ 'title' ][ 'tag' ] ) ? $fargs[ 'title' ][ 'tag' ] : 'h4';
+			$title		 = get_the_title( $post );
+			if ( empty( $title ) ) {
+				$title = __( '(no title)', 'content-views-query-and-display-post-page' );
+			}
+
+			$title	 = apply_filters( PT_CV_PREFIX_ . 'field_title_result', $title, $fargs, $post );
+			$html	 = sprintf(
+				'<%1$s class="%2$s">%3$s</%1$s>', tag_escape( $tag ), esc_attr( $title_class ), self::_field_href( $post, $title )
+			);
+
+			return apply_filters( PT_CV_PREFIX_ . 'field_title_final', $html, $post );
+		}
+
+		/**
+		 * Get content
+		 *
+		 * @return string
+		 */
+		static function _field_content( $post, $fargs ) {
+			setup_postdata( $post );
+
+			do_action( PT_CV_PREFIX_ . 'before_content' );
+
+			$content_class	 = apply_filters( PT_CV_PREFIX_ . 'field_content_class', PT_CV_PREFIX . 'content' );
+			$tag			 = apply_filters( PT_CV_PREFIX_ . 'field_content_tag', 'div' );
+			$content		 = '';
+			$balance_tags	 = true;
+
+			switch ( $fargs[ 'content' ][ 'show' ] ) {
+				case 'excerpt':
+					$length			 = (int) $fargs[ 'content' ][ 'length' ];
+					$readmore_btn	 = '';
+					$show_dots		 = apply_filters( PT_CV_PREFIX_ . 'field_excerpt_dots', 1, $fargs );
+					$tail			 = $show_dots ? ' ...' : '';
+
+					// Read more button
+					if ( apply_filters( PT_CV_PREFIX_ . 'field_content_readmore_enable', 1, $fargs[ 'content' ] ) ) {
+						$readmore_btn	 = self::_field_readmore( $post, $fargs, 'content' );
+						$tail .= apply_filters( PT_CV_PREFIX_ . 'field_content_readmore_seperated', '<br/>', $fargs );
+					}
+
+					// Get excerpt
+					if ( $length > 0 ) {
+						$GLOBALS[ 'cv_excerpt_type' ] = 'content';
+
+						$full_excerpt = apply_filters( PT_CV_PREFIX_ . 'field_content_excerpt', get_the_content( '' ), $fargs, $post );
+
+						if ( apply_filters( PT_CV_PREFIX_ . 'trim_excerpt', $GLOBALS[ 'cv_excerpt_type' ] == 'content' ) ) {
+							$excerpt = PT_CV_Functions::cv_trim_words( $full_excerpt, $length );
+						} else {
+							$excerpt = $full_excerpt;
+						}
+
+						// Append readmore button
+						$content = apply_filters( PT_CV_PREFIX_ . 'excerpt_html', ($show_dots ? rtrim( $excerpt, '.' ) : $excerpt) . $tail, $post ) . $readmore_btn;
+					} else {
+						// Display only readmore button if length <= 0
+						$content = $readmore_btn;
+					}
+
+					break;
+
+				case 'full':
+					ob_start();
+					the_content();
+					$content = ob_get_clean();
+					$content = apply_filters( PT_CV_PREFIX_ . 'field_content_full', $content, $fargs, $post );
+
+					if ( !empty( $fargs[ 'content' ][ 'skip-balance-tag' ] ) ) {
+						$balance_tags = false;
+					}
+
+					break;
+			}
+
+			$content = apply_filters( PT_CV_PREFIX_ . 'field_content_final', $content, $post );
+			$html	 = rtrim( $content, '.' ) ? sprintf( '<%1$s class="%2$s">%3$s</%1$s>', tag_escape( $tag ), esc_attr( $content_class ), $balance_tags ? force_balance_tags( $content ) : $content ) : '';
+
 			return $html;
+		}
+
+		static function _field_readmore( $post, $fargs, $from = false ) {
+			if ( $from === 'content' && ContentViews_Block::is_pure_block() ) {
+				return '';
+			}
+
+			// shortcode + not from content + new layouts/ any layouts imported from library
+			if ( PT_CV_Functions::is_view() && !$from && ContentViews_Block::is_hybrid() ) {
+				return '';
+			}
+
+			// Fix duplicated readmore for one others layout
+			$view_type = PT_CV_Functions::get_global_variable( 'view_type' );
+			if ( !$from && $view_type === 'one_others' ) {
+				return '';
+			}
+
+			if ( empty( $fargs[ 'content' ] ) ) {
+				$fargs[ 'content' ] = PT_CV_Functions::settings_values_by_prefix( PT_CV_PREFIX . 'field-excerpt-' );
+			}
+
+			$readmore_text	 = self::get_readmore_text( $fargs[ 'content' ] );
+			$btn_class		 = PT_CV_PREFIX . 'readmore ' . apply_filters( PT_CV_PREFIX_ . 'field_content_readmore_class', 'btn btn-success', $fargs );
+			$btn_html		 = self::_field_href( $post, wp_kses_post( $readmore_text ), $btn_class );
+			return strpos( $btn_class, 'textlink' ) !== false ? $btn_html : '<div class="' . PT_CV_PREFIX . 'rmwrap">' . $btn_html . '</div>';
 		}
 
 		/**
 		 * Output link to item
-		 *
-		 * @param array  $oargs   The other settings
-		 * @param object $post    The post object
-		 * @param string $content The HTML of <a> tag
 		 */
-		static function _field_href( $oargs, $post, $content ) {
+		static function _field_href( $post, $content, $defined_class = '' ) {
+			$dargs	 = PT_CV_Functions::get_global_variable( 'dargs' );
+			$oargs	 = isset( $dargs[ 'other-settings' ] ) ? $dargs[ 'other-settings' ] : array();
 
-			// Open in
-			$open_in = isset( $oargs['open-in'] ) ? $oargs['open-in'] : '_blank';
-
-			// Class of href
-			$href_class = apply_filters( PT_CV_PREFIX_ . 'field_href_class', array( $open_in ), $oargs );
-
-			// Custom data
+			$open_in	 = isset( $oargs[ 'open-in' ] ) ? $oargs[ 'open-in' ] : '_blank';
+			$href		 = apply_filters( PT_CV_PREFIX_ . 'field_href', get_permalink( $post->ID ), $post );
+			$href_class	 = apply_filters( PT_CV_PREFIX_ . 'field_href_class', array( $open_in, $defined_class ), $oargs );
 			$custom_attr = apply_filters( PT_CV_PREFIX_ . 'field_href_attrs', array(), $open_in, $oargs );
+			$html		 = sprintf( '<a href="%s" class="%s" target="%s" %s>%s</a>', esc_url( $href ), esc_attr( implode( ' ', array_filter( $href_class ) ) ), esc_attr( $open_in ), cv_sanitize_html_data( implode( ' ', $custom_attr ) ), $content );
 
-			// Don't wrap link
-			$no_link = apply_filters( PT_CV_PREFIX_ . 'field_href_no_link', 0, $open_in );
-
-			if ( $no_link ) {
-				$html = $content;
-			} else {
-				$html = sprintf(
-					'<a href="%s" class="%s" target="%s" %s>%s</a>',
-					get_permalink( $post->ID ), implode( ' ', array_filter( $href_class ) ), $open_in, implode( ' ', array_filter( $custom_attr ) ), balanceTags( $content )
-				);
-			}
-
-			return $html;
+			return apply_filters( PT_CV_PREFIX_ . 'link_html', $html, array( $post, $content, $defined_class ) );
 		}
 
 		/**
 		 * HTML output of thumbnail field
 		 *
 		 * @param object $post  The post object
-		 * @param array  $fargs The settings of this field
+		 * @param array  $_fargs The settings of this field
 		 *
 		 * @return string
 		 */
-		static function _field_thumbnail( $post, $fargs ) {
-			global $dargs;
-
-			// Get layout format
-			$layout_format = $fargs['layout-format'];
+		static function _field_thumbnail( $post, $_fargs ) {
+			$layout_format = $_fargs[ 'layout-format' ];
 
 			// Get thumbnail settings
-			$fargs = $fargs['thumbnail'];
+			$fargs = $_fargs[ 'thumbnail' ];
 
-			$html = '';
-
-			// Get post ID
-			$post_id = $post->ID;
-
-			// Custom args for get_the_post_thumbnail function
-			$thumbnail_class   = array();
-			$thumbnail_class[] = PT_CV_PREFIX . 'thumbnail';
-			$thumbnail_class[] = isset( $fargs['style'] ) ? $fargs['style'] : '';
+			// Thumbnail class
+			$float				 = '';
+			$thumbnail_position	 = 'default';
+			$thumbnail_class	 = array();
+			$thumbnail_class[]	 = PT_CV_PREFIX . 'thumbnail';
+			$thumbnail_class[]	 = isset( $fargs[ 'style' ] ) ? $fargs[ 'style' ] : '';
 			if ( $layout_format === '2-col' ) {
-				$thumbnail_class[] = isset( $fargs['position'] ) ? 'pull-' . $fargs['position'] : 'pull-left';
+				$thumbnail_position	 = isset( $fargs[ 'position' ] ) ? $fargs[ 'position' ] : 'left';
+				$thumbnail_class[]	 = $float				 = 'pull-' . $thumbnail_position;
 			}
+			$thumbnail_class[]	 = $extra = isset( $fargs[ 'extra_class' ] ) ? $fargs[ 'extra_class' ] : '';
 			$gargs = array(
 				'class' => apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_class', implode( ' ', array_filter( $thumbnail_class ) ) ),
 			);
 
+			/**
+			 * @since 1.7.5
+			 * able to disable responsive image of WordPress 4.4
+			 */
+			if ( PT_CV_Html::is_responsive_image_disabled() ) {
+				$gargs[ 'srcset' ] = 1;
+			}
+
 			// Get thumbnail dimensions
-			$dimensions = PT_CV_Functions::field_thumbnail_dimensions( $fargs );
-			$dimensions = (array) apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_dimension_output', $dimensions, $fargs );
+			$dimensions = (array) apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_dimension_output', PT_CV_Functions::field_thumbnail_dimensions( $fargs ), $fargs );
 
 			// Check if has thumbnail ( has_post_thumbnail doesn't works )
-			$has_thumbnail = get_the_post_thumbnail( $post_id );
-			if ( ! empty( $has_thumbnail ) ) {
-				$thumbnail_size = count( $dimensions ) > 1 ? $dimensions : $dimensions[0];
-				$html           = get_the_post_thumbnail( $post_id, $thumbnail_size, $gargs );
-			} else {
+			$thumbnail_id	 = get_post_thumbnail_id( $post->ID );
+			$html			 = '';
+			if ( !empty( $thumbnail_id ) ) {
+				$thumbnail_size	 = count( $dimensions ) > 1 ? $dimensions : $dimensions[ 0 ];
+				$html			 = wp_get_attachment_image( (int) $thumbnail_id, $thumbnail_size, false, $gargs );
+				$html			 = apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_image', $html, $post, $dimensions, $fargs );
+			}
+
+			// If no thumbnail
+			if ( empty( $html ) || apply_filters( PT_CV_PREFIX_ . 'force_replace_thumbnail', 0 ) ) {
 				$html = apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_not_found', $html, $post, $dimensions, $gargs );
 			}
 
-			// Add link to thumbnail
-			$oargs = isset( $dargs['other-settings'] ) ? $dargs['other-settings'] : array();
-			$html  = self::_field_href( $oargs, $post, $html );
+			// Maybe add custom wrap for image
+			$html = apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_image_html', $html );
 
-			return $html;
+			if ( apply_filters( PT_CV_PREFIX_ . 'field_thumbnail_nolink', false ) ) {
+				return $html;
+			} else {
+				$output = self::_field_href( $post, $html, implode( ' ', array( PT_CV_PREFIX . 'href-thumbnail', PT_CV_PREFIX . 'thumb-' . $thumbnail_position ) ) );
+
+				$taxo_output = self::_taxonomy_output( $post, true );
+				if ( $taxo_output || ContentViews_Block::is_block() ) {
+					$float	.= ' ' . str_replace( PT_CV_PREFIX . 'thumbnailsm', 'miniwrap', $extra );
+					$output = '<div class="' . PT_CV_PREFIX . 'thumb-wrapper ' . $float . '">' . $output . $taxo_output . '</div>';
+				}
+
+				return $output;
+			}
+		}
+
+		// for Block
+		static function _field_taxonomy( $post ) {
+			return self::_taxonomy_output( $post );
+		}
+
+		static function _taxonomy_output( $post, $for_thumb = false ) {
+			if ( !PT_CV_Functions::setting_value( PT_CV_PREFIX . "show-field-taxoterm" ) ) {
+				return '';
+			}
+
+			$other_fields = PT_CV_Functions::get_global_variable( 'fields_others' );
+			if ( $other_fields && !in_array( 'taxoterm', $other_fields ) ) {
+				return '';
+			}
+
+			$position	 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'taxo-position' );
+			$html		 = PT_CV_Functions::get_global_variable( 'taxoterm_output_' . $post->ID );
+			if ( !$html ) {
+				$meta	 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'topmeta-which' );
+				switch ( $meta ) {
+					case 'mtt_author':
+						$mtt = sprintf( '<a href="%s">%s</a>', esc_url( get_author_posts_url( get_the_author_meta( 'ID' ) ) ), get_the_author() );
+						break;
+
+					case 'mtt_date':
+						$date_format = apply_filters( PT_CV_PREFIX_ . 'field_meta_date_format', get_option( 'date_format' ), $post );
+						$date		 = apply_filters( PT_CV_PREFIX_ . 'field_meta_date_final', mysql2date( $date_format, $post->post_date ), get_the_time( 'U' ) );
+						$mtt		 = sprintf( '<span>%s</span>', $date );
+						break;
+
+					default:
+						$taxo	 = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'taxo-which' );
+						$mtt	 = PT_CV_Functions::post_terms( $post, $taxo, '' );
+						break;
+				}
+
+				$html = sprintf( '<div class="%s">%s</div>', PT_CV_PREFIX . 'taxoterm' . ' ' . esc_attr( $position ), $mtt );
+				PT_CV_Functions::set_global_variable( 'taxoterm_output_' . $post->ID, $html );
+			}
+
+			if ( ($for_thumb && strpos( $position, 'over' ) === false) || (!$for_thumb && strpos( $position, 'over' ) !== false) ) {
+				$return = '';
+			} else {
+				$return = $html;
+			}
+
+			return $return;
 		}
 
 		/**
@@ -557,59 +675,69 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 * @return string
 		 */
 		static function _field_meta( $post, $fargs ) {
-
 			$html = array();
 
-			// Sets up global post data
 			setup_postdata( $post );
 
 			foreach ( $fargs as $meta => $val ) {
-				if ( ! $val ) {
+				if ( !$val ) {
 					continue;
 				}
 
 				switch ( $meta ) {
 					case 'date':
-						// Get date wrapper class
-						$date_class  = apply_filters( PT_CV_PREFIX_ . 'field_meta_class', 'entry-date', 'date' );
+						$date_class	 = apply_filters( PT_CV_PREFIX_ . 'field_meta_class', 'entry-date', 'date' );
 						$prefix_text = apply_filters( PT_CV_PREFIX_ . 'field_meta_prefix_text', '', 'date' );
+						$date_format = apply_filters( PT_CV_PREFIX_ . 'field_meta_date_format', get_option( 'date_format' ), $post );
+						$date		 = apply_filters( PT_CV_PREFIX_ . 'field_meta_date_final', mysql2date( $date_format, $post->post_date ), get_the_time( 'U' ) );
 
-						$html['date'] = sprintf( '<span class="%s">%s <time datetime="%s">%s</time></span>', esc_html( $date_class ), balanceTags( $prefix_text ), esc_attr( get_the_date( 'c' ) ), esc_html( get_the_date() ) );
+						$html[ 'date' ] = sprintf( '<span class="%s">%s <time datetime="%s">%s</time></span>', esc_attr( $date_class ), $prefix_text, esc_attr( get_the_date( 'c' ) ), esc_html( $date ) );
 						break;
 
 					case 'taxonomy':
-
-						// Get terms wrapper class
-						$term_class  = apply_filters( PT_CV_PREFIX_ . 'field_meta_class', 'terms', 'terms' );
-						$prefix_text = apply_filters( PT_CV_PREFIX_ . 'field_meta_prefix_text', __( 'in', PT_CV_DOMAIN ), 'terms' );
+						$term_class	 = apply_filters( PT_CV_PREFIX_ . 'field_meta_class', 'terms', 'terms' );
+						$prefix_text = apply_filters( PT_CV_PREFIX_ . 'field_meta_prefix_text', '', 'terms' );
 
 						$terms = PT_CV_Functions::post_terms( $post );
-						if ( ! empty( $terms ) ) {
-							$html['taxonomy'] = sprintf( '<span class="%s">%s %s</span>', esc_attr( $term_class ), balanceTags( $prefix_text ), balanceTags( $terms ) );
+						if ( !empty( $terms ) ) {
+							$term_html			 = sprintf( '<span class="%s">%s %s</span>', esc_attr( $term_class ), $prefix_text, $terms );
+							$html[ 'taxonomy' ]	 = apply_filters( PT_CV_PREFIX_ . 'field_term_html', $term_html, $terms );
 						}
 						break;
 
 					case 'comment':
-						if ( ! post_password_required() && ( comments_open() || get_comments_number() ) ) :
-							// Get comment wrapper class
-							$comment_class = apply_filters( PT_CV_PREFIX_ . 'field_meta_class', 'comments-link', 'comment' );
-							$prefix_text   = apply_filters( PT_CV_PREFIX_ . 'field_meta_prefix_text', '', 'comment' );
+						if ( !post_password_required() && ( comments_open() || get_comments_number() ) ) :
+							$comment_class	 = apply_filters( PT_CV_PREFIX_ . 'field_meta_class', 'comments-link', 'comment' );
+							$prefix_text	 = apply_filters( PT_CV_PREFIX_ . 'field_meta_prefix_text', '', 'comment' );
 
 							ob_start();
-							comments_popup_link( __( 'Leave a comment', PT_CV_DOMAIN ), __( '1 Comment', PT_CV_DOMAIN ), __( '% Comments', PT_CV_DOMAIN ) );
-							$comment_content = ob_get_clean();
-							$html['comment'] = sprintf( '<span class="%s">%s %s</span>', esc_attr( $comment_class ), balanceTags( $prefix_text ), $comment_content );
+							comments_popup_link();
+							$comment_content	 = ob_get_clean();
+							$comment_content	 = apply_filters( PT_CV_PREFIX_ . 'comments_count', $comment_content );
+							$comment_html		 = sprintf( '<span class="%s">%s %s</span>', esc_attr( $comment_class ), $prefix_text, $comment_content );
+							$html[ 'comment' ]	 = apply_filters( PT_CV_PREFIX_ . 'field_comment_html', $comment_html, $post );
 						endif;
 						break;
 
 					case 'author':
+						$author_class	 = apply_filters( PT_CV_PREFIX_ . 'field_meta_class', 'author', 'author' );
+						$prefix_text	 = apply_filters( PT_CV_PREFIX_ . 'field_meta_prefix_text', '', 'author' );
 
-						// Get author wrapper class
-						$author_class = apply_filters( PT_CV_PREFIX_ . 'field_meta_class', 'author', 'author' );
-						$prefix_text  = apply_filters( PT_CV_PREFIX_ . 'field_meta_prefix_text', __( 'by', PT_CV_DOMAIN ), 'author' );
+						$author_info = get_the_author();
 
-						$author_html    = sprintf( '<span class="%s">%s <a href="%s" rel="author">%s</a></span>', esc_attr( $author_class ), balanceTags( $prefix_text ), esc_url( get_author_posts_url( get_the_author_meta( 'ID' ) ) ), get_the_author() );
-						$html['author'] = apply_filters( PT_CV_PREFIX_ . 'field_meta_author_html', $author_html, $post );
+						$text = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'authorPrefix' );
+						if ( !empty( $text ) ) {
+							$author_info = wp_kses_post( $text ) . ' ' . $author_info;
+						}
+
+						if ( PT_CV_Functions::setting_value( PT_CV_PREFIX . 'authorAvatar' ) ) {
+							$author_id	 = get_the_author_meta( 'ID' );
+							$avatar		 = get_avatar( $author_id, apply_filters( PT_CV_PREFIX_ . 'author_avatar_size', 30 ) );
+							$author_info = $avatar . $author_info;
+						}
+
+						$author_html		 = sprintf( '<span class="%s">%s <a href="%s" rel="author">%s</a></span>', esc_attr( $author_class ), wp_kses_post( $prefix_text ), esc_url( get_author_posts_url( get_the_author_meta( 'ID' ) ) ), $author_info );
+						$html[ 'author' ]	 = apply_filters( PT_CV_PREFIX_ . 'field_meta_author_html', $author_html, $post );
 						break;
 
 					default:
@@ -638,26 +766,23 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 * @return string
 		 */
 		static function _field_meta_wrap( $meta_html, $seperator = NULL ) {
+			if ( !$meta_html ) {
+				return '';
+			}
 
-			$seperator = isset( $seperator ) ? $seperator : apply_filters( PT_CV_PREFIX_ . 'field_meta_seperator', ' / ' );
+			$separator = PT_CV_Functions::setting_value( PT_CV_PREFIX . 'metaSeparator' );
+			if ( $separator === NULL ) {
+				$separator = ' / ';
+			} else {
+				$separator = " $separator ";
+			}
 
-			// Get meta fields class
-			$meta_fields_class = apply_filters( PT_CV_PREFIX_ . 'field_meta_fields_class', PT_CV_PREFIX . 'meta-fields' );
-
-			// Get meta fields tag
-			$tag = apply_filters( PT_CV_PREFIX_ . 'field_meta_fields_tag', 'div' );
-
-			// Define wrapper
-			$wrapper = sprintf(
-				'<%1$s class="%2$s">%3$s</%1$s>',
-				$tag, esc_attr( $meta_fields_class ), '%s'
-			);
-
-			// Join fields
-			$meta_html = implode( $seperator, (array) $meta_html );
-
-			// Wrap
-			$html = sprintf( $wrapper, balanceTags( $meta_html ) );
+			$seperator	 = isset( $seperator ) ? $seperator : apply_filters( PT_CV_PREFIX_ . 'field_meta_seperator', $separator );
+			$class		 = apply_filters( PT_CV_PREFIX_ . 'field_meta_fields_class', PT_CV_PREFIX . 'meta-fields' );
+			$tag		 = apply_filters( PT_CV_PREFIX_ . 'field_meta_fields_tag', 'div' );
+			$wrapper	 = sprintf( '<%1$s class="%2$s">%3$s</%1$s>', tag_escape( $tag ), esc_attr( $class ), '%s' );
+			$meta_html	 = implode( empty( $seperator ) ? $seperator : "<span>" . wp_kses_post( $seperator ) . "</span>", (array) apply_filters( PT_CV_PREFIX_ . 'meta_field_html', $meta_html ) );
+			$html		 = !empty( $meta_html ) ? sprintf( $wrapper, $meta_html ) : '';
 
 			return $html;
 		}
@@ -666,69 +791,51 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 * Output pagination
 		 *
 		 * @param type   $max_num_pages The total of pages
-		 * @param string $session_id    The session ID of current view
+		 * @param type   $current_page  The current pages
+		 * @param string $sid    View ID
 		 *
 		 * @return type
 		 */
-		static function pagination_output( $max_num_pages, $session_id ) {
-			global $dargs;
-
-			if ( ! $max_num_pages || (int) $max_num_pages === 1 ) {
+		static function pagination_output( $max_num_pages, $current_page, $sid ) {
+			if ( !$max_num_pages ) {
 				return '';
 			}
 
-			$pagination_btn = '';
+			// Print the pagination bases
+			global $cv_pagination_bases;
+			$cv_pagination_bases = wp_json_encode( PT_CV_Functions::get_pagination_url() );
+			add_action( 'wp_print_footer_scripts', array( __CLASS__, 'show_link_variables' ) );
 
-			$style = isset( $dargs['pagination-settings']['style'] ) ? $dargs['pagination-settings']['style'] : 'regular';
-			if ( $style == 'regular' ) {
-				$pagination_btn = sprintf( '<ul class="%s" data-totalpages="%s" data-sid="%s"></ul>', PT_CV_PREFIX . 'pagination', esc_attr( $max_num_pages ), esc_attr( $session_id ) );
+			global $cv_unique_id;
+			$dargs			 = PT_CV_Functions::get_global_variable( 'dargs' );
+			$pagination_btn	 = '';
+			$type			 = isset( $dargs[ 'pagination-settings' ][ 'type' ] ) ? $dargs[ 'pagination-settings' ][ 'type' ] : 'ajax';
+			$style			 = isset( $dargs[ 'pagination-settings' ][ 'style' ] ) ? $dargs[ 'pagination-settings' ][ 'style' ] : 'regular';
+
+			if ( $type == 'normal' || $style == 'regular' ) {
+				$extra_data		 = apply_filters( PT_CV_PREFIX_ . 'pagination_data', '' );
+				$ul_class		 = implode( ' ', array( PT_CV_PREFIX . 'pagination', PT_CV_PREFIX . $type, 'pagination' ) );
+				$pagination_btn	 = sprintf( '<ul class="%s" data-totalpages="%s" data-currentpage="%s" data-sid="%s" data-unid="%s" %s>%s</ul>', esc_attr( $ul_class ), esc_attr( $max_num_pages ), esc_attr( $current_page ), esc_attr( $sid ), esc_attr( $cv_unique_id ), $extra_data, PT_CV_Functions::pagination_links( $max_num_pages, $current_page ) );
 			} else {
-				$pagination_btn = apply_filters( PT_CV_PREFIX_ . 'btn_more_html', $pagination_btn, $max_num_pages, $session_id );
+				$pagination_btn = apply_filters( PT_CV_PREFIX_ . 'btn_more_html', $pagination_btn, $max_num_pages, $sid );
 			}
-			// Add loading icon
-			$pagination_btn .= self::html_loading_img( 12, PT_CV_PREFIX . 'spinner' );
+			$pagination_btn .= self::html_loading_img( 15, PT_CV_PREFIX . 'spinner' );
 
-			$output = apply_filters( PT_CV_PREFIX_ . 'pagination_output', $pagination_btn );
+			$class	 = esc_attr( implode( ' ', array( apply_filters( PT_CV_PREFIX_ . 'pagination_class', '' ), PT_CV_PREFIX . 'pagination-wrapper' ) ) );
+			$output	 = sprintf( '<div class="%s">%s</div>', $class, $pagination_btn );
 
-			return $output;
+			return apply_filters( PT_CV_PREFIX_ . 'pagination_output', $output );
 		}
 
-		/**
-		 * Get assets content of all selected view types in a page
-		 * by merging css files to public/assets/css/public.css, js files to public/assets/js/public.js
-		 */
 		static function assets_of_view_types() {
-			$assets        = array( 'css', 'js' );
-			$assets_output = $assets_files = array();
+			global $pt_cv_glb, $pt_cv_id;
 
-			// Get content of asset files in directory of view type
-			foreach ( self::$view_type_dir as $idx => $view_type_dir ) {
-				// Get selected style of current view type
-				$style = self::$style[$idx];
-
-				// With each type of asset (css, js), looking for suit file of selected style
-				foreach ( $assets as $type ) {
-					$file_path = $view_type_dir . '/' . $type . '/' . $style . '.' . $type;
-					$content   = PT_CV_Functions::file_include_content( $file_path );
-					if ( $content ) {
-						$assets_output[$type][] = $content;
-					}
-				}
+			// If already processed | have no View on this page -> return
+			if ( !empty( $pt_cv_glb[ $pt_cv_id ][ 'applied_assets' ] ) || !$pt_cv_id ) {
+				return;
 			}
-
-			// Echo script, style inline
-			if ( $assets_output ) {
-
-				foreach ( $assets_output as $type => $contents ) {
-					$content = implode( "\n", $contents );
-
-					if ( $type == 'js' ) {
-						echo balanceTags( self::inline_script( $content, false ) );
-					} else {
-						echo balanceTags( self::inline_style( $content ) );
-					}
-				}
-			}
+			// Mark as processed
+			$pt_cv_glb[ $pt_cv_id ][ 'applied_assets' ] = 1;
 
 			// Link to external files
 			$assets_files = apply_filters( PT_CV_PREFIX_ . 'assets_files', array() );
@@ -744,8 +851,8 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 				// Enqueue merged asset contents
 				foreach ( $assets_files as $type => $srcs ) {
 					foreach ( $srcs as $src ) {
-						$type     = ( $type == 'js' ) ? 'script' : 'style';
-						$function = "wp_enqueue_{$type}";
+						$type		 = ( $type == 'js' ) ? 'script' : 'style';
+						$function	 = "wp_enqueue_{$type}";
 
 						if ( function_exists( $function ) ) {
 							$function( PT_CV_PREFIX . $type, $src );
@@ -754,77 +861,64 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 				}
 			}
 
-			// Output font style for views
-			do_action( PT_CV_PREFIX_ . 'print_view_style' );
+			// Output custom inline style for Views
+			if ( apply_filters( PT_CV_PREFIX_ . 'output_view_style', 1 ) ) {
+				do_action( PT_CV_PREFIX_ . 'print_view_style' );
+			}
 		}
 
 		/**
 		 * Scripts for Preview & WP frontend
-		 *
-		 * @param bool $is_admin Whether or not in WP Admin
 		 */
-		static function frontend_scripts( $is_admin = false ) {
-
-			// Get settings option
-			$options = get_option( PT_CV_OPTION_NAME );
-
-			if ( $is_admin || ! isset( $options['unload_bootstrap'] ) ) {
-				// Load bootstrap js
-				PT_CV_Asset::enqueue( 'bootstrap' );
-			}
-
-			// Load bootstrap paginator
-			PT_CV_Asset::enqueue( 'bootstrap-paginator' );
-
-			// Public script
+		static function frontend_scripts() {
 			PT_CV_Asset::enqueue(
-				'public', 'script', array(
-					'src'  => plugins_url( 'public/assets/js/public.js', PT_CV_FILE ),
-					'deps' => array( 'jquery' ),
+				'content-views', 'script', array(
+				'src'	 => plugins_url( 'public/assets/js/cv.js', PT_CV_FILE ),
+				'deps'	 => array( 'jquery' ),
 				)
 			);
 
-			// Localize for Public script
 			PT_CV_Asset::localize_script(
-				'public', PT_CV_PREFIX_UPPER . 'PUBLIC', array(
-					'is_admin' => is_admin() ? 1 : 0,
-					'_prefix'  => PT_CV_PREFIX,
-					'ajaxurl'  => admin_url( 'admin-ajax.php' ),
-					'lang'     => PT_CV_Functions::get_language(),
-					'_nonce'   => wp_create_nonce( PT_CV_PREFIX_ . 'ajax_nonce' ),
-				)
+				'content-views', PT_CV_PREFIX_UPPER . 'PUBLIC', array(
+				'_prefix'			 => PT_CV_PREFIX,
+				'page_to_show'		 => apply_filters( PT_CV_PREFIX_ . 'pages_to_show', 5 ),
+				'_nonce'			 => wp_create_nonce( PT_CV_PREFIX_ . 'ajax_nonce' ),
+				'is_admin'			 => is_admin(),
+				'is_mobile'			 => apply_filters( PT_CV_PREFIX_ . 'is_mobile', wp_is_mobile() ),
+				'ajaxurl'			 => admin_url( 'admin-ajax.php' ),
+				'lang'				 => PT_CV_Functions::get_language(), #Get current language of site
+				'loading_image_src'	 => PT_CV_Html::loading_img_src(),
+				) + apply_filters( PT_CV_PREFIX_ . 'public_localize_script_extra', array() )
 			);
+
+			PT_CV_Asset::localize_script(
+				array( 'content-views', 'bootstrap-admin' ), PT_CV_PREFIX_UPPER . 'PAGINATION', apply_filters( PT_CV_PREFIX_ . 'pagination_text', array(
+				'first'			 => '&laquo;',
+				'prev'			 => '&lsaquo;',
+				'next'			 => '&rsaquo;',
+				'last'			 => '&raquo;',
+				'goto_first'	 => __( 'Go to first page', 'content-views-query-and-display-post-page' ),
+				'goto_prev'		 => __( 'Go to previous page', 'content-views-query-and-display-post-page' ),
+				'goto_next'		 => __( 'Go to next page', 'content-views-query-and-display-post-page' ),
+				'goto_last'		 => __( 'Go to last page', 'content-views-query-and-display-post-page' ),
+				'current_page'	 => __( 'Current page is', 'content-views-query-and-display-post-page' ),
+				'goto_page'		 => __( 'Go to page', 'content-views-query-and-display-post-page' ),
+				) )
+			);
+
+			// Load Pro scripts
+			do_action( PT_CV_PREFIX_ . 'frontend_scripts' );
 		}
 
 		/**
 		 * Styles for Preview & WP frontend
 		 *
 		 * @global bool $is_IE
-		 *
-		 * @param bool  $is_admin Whether or not in WP Admin
 		 */
-		static function frontend_styles( $is_admin = false ) {
-
-			// Get settings option
-			$options = get_option( PT_CV_OPTION_NAME );
-
-			if ( $is_admin || ! isset( $options['unload_bootstrap'] ) ) {
-				$data = apply_filters(
-					PT_CV_PREFIX_ . 'assets_data',
-					array(
-						'name' => 'bootstrap',
-						'type' => 'style',
-						'data' => '',
-						'prefix' => '',
-					), $is_admin, $options
-				);
-
-				PT_CV_Asset::enqueue( $data['name'], $data['type'], $data['data'], $data['prefix'] );
-			}
-
+		static function frontend_styles() {
 			PT_CV_Asset::enqueue(
 				'public', 'style', array(
-					'src' => plugins_url( 'public/assets/css/public.css', PT_CV_FILE ),
+				'src' => plugins_url( 'public/assets/css/' . (!cv_is_damaged_style() ? 'cv.css' : 'cv.im.css'), PT_CV_FILE ),
 				)
 			);
 
@@ -833,17 +927,20 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 			if ( $is_IE ) {
 				PT_CV_Asset::enqueue(
 					'html5shiv', 'script', array(
-						'src' => plugins_url( 'assets/ie-fix/html5shiv.min.js', PT_CV_FILE ),
-						'ver' => '3.7.0',
+					'src'	 => plugins_url( 'assets/ie-fix/html5shiv.min.js', PT_CV_FILE ),
+					'ver'	 => '3.7.0',
 					)
 				);
 				PT_CV_Asset::enqueue(
 					'respond', 'script', array(
-						'src' => plugins_url( 'assets/ie-fix/respond.js', PT_CV_FILE ),
-						'ver' => '1.4.2',
+					'src'	 => plugins_url( 'assets/ie-fix/respond.js', PT_CV_FILE ),
+					'ver'	 => '1.4.2',
 					)
 				);
 			}
+
+			// Load Pro styles
+			do_action( PT_CV_PREFIX_ . 'frontend_styles' );
 		}
 
 		/**
@@ -853,17 +950,18 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 *
 		 * @return string
 		 */
-		static function inline_script( $js, $wrap = true ) {
+		static function inline_script( $js, $wrap = true, $prefix = 'inline' ) {
 			// Generate random id for script tag
 			$random_id = PT_CV_Functions::string_random();
 
 			ob_start();
 			?>
-			<script type="text/javascript" id="<?php echo esc_attr( PT_CV_PREFIX . 'inline-script-' . $random_id ); ?>">
+			<script type="text/javascript" id="<?php echo esc_attr( PT_CV_PREFIX . $prefix . '-script-' . $random_id ); ?>">
 			<?php
-			$format  = $wrap ? "(function ($) {\n $(function () { %s }); \n}(jQuery));" : '%s';
-			$content = balanceTags( $js );
-			printf( $format, $content );
+			$newline = "\n";
+			$format	 = $wrap ? "(function($){\$(function(){ {$newline}%s{$newline} });}(jQuery));" : '%s';
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			printf( $format, $js );
 			?>
 			</script>
 			<?php
@@ -877,18 +975,74 @@ if ( ! class_exists( 'PT_CV_Html' ) ) {
 		 *
 		 * @return string
 		 */
-		static function inline_style( $css ) {
+		static function inline_style( $css, $prefix = 'inline' ) {
 			// Generate random id for style tag
 			$random_id = PT_CV_Functions::string_random();
 
 			ob_start();
 			?>
-			<style type="text/css" id="<?php echo esc_attr( PT_CV_PREFIX . 'inline-style-' . $random_id ); ?>">
-				<?php echo balanceTags( $css ); ?>
-			</style>
+			<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output escaped before. ?>
+			<style type="text/css" id="<?php echo esc_attr( PT_CV_PREFIX . $prefix . '-style-' . $random_id ); ?>"><?php echo '' . $css; ?></style>
 			<?php
 			return ob_get_clean();
 		}
+
+		static function is_responsive_image_disabled() {
+			return apply_filters( PT_CV_PREFIX_ . 'disable_responsive_image', PT_CV_Functions::setting_value( PT_CV_PREFIX . 'field-thumbnail-nowprpi' ) );
+		}
+
+		/**
+		 * Return Readmore text, able to get translation from CV, WP
+		 *
+		 * @since 1.9.1
+		 * @param array $args
+		 * @return string
+		 */
+		static function get_readmore_text( $args ) {
+			$result = '';
+			if ( !empty( $args[ 'readmore-text' ] ) ) {
+				$result = stripslashes( cv_sanitize_tag_content( apply_filters( PT_CV_PREFIX_ . 'maybe_translate', $args[ 'readmore-text' ], 'read more text' ) ) );
+				// CV translation
+				if ( $result === 'Read More' ) {
+					$result = __( 'Read More', 'content-views-query-and-display-post-page' );
+				}
+			} else {
+				// phpcs:ignore WordPress.WP.I18n.MissingArgDomain
+				$result = ucwords( rtrim( __( 'Read more...' ), '.' ) );
+			}
+			return $result;
+		}
+
+		/**
+		 * @since 2.3.2
+		 */
+		static function show_link_variables() {
+			// Only need to run one time per page
+			remove_action( 'wp_print_footer_scripts', array( __CLASS__, 'show_link_variables' ) );
+
+			global $cv_pagination_bases;
+			if ( !empty( $cv_pagination_bases ) ) {
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				echo "<script id='" . PT_CV_PREFIX . "append-scripts'>if( typeof PT_CV_PAGINATION !== 'undefined' ) { PT_CV_PAGINATION.links = $cv_pagination_bases; }
+            </script>";
+			}
+		}
+
+		// From Pro
+		static function image_output( $width, $height, $attr ) {
+			$hwstring	 = image_hwstring( $width, $height );
+			$attr		 = apply_filters( 'cvp_get_attachment_image_attributes', $attr, null, null );
+			$attr		 = array_map( 'esc_attr', $attr );
+
+			$found_image = rtrim( "<img $hwstring" );
+			foreach ( $attr as $name => $value ) {
+				$found_image .= " $name=" . '"' . $value . '"';
+			}
+			$found_image .= ' />';
+
+			return $found_image;
+		}
+
 	}
 
 }
